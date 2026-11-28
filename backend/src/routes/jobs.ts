@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { Router, type Response } from "express";
-import { recoverTypedDataAddress, type Address, type Hash } from "viem";
+import { parseUnits, recoverTypedDataAddress, type Address, type Hash } from "viem";
 import { pool } from "../db";
-import { assertPaymentReadiness, getChainClient, getChainConfig, getPaymentConfig, paymentClaimTypes, verifyFundingReceipt } from "../services/chain";
+import { assertPaymentReadiness, getChainClient, getChainConfig, getEscrowGasStatus, getEscrowUsdcBalance, getPaymentConfig, paymentClaimTypes, verifyFundingReceipt } from "../services/chain";
 import { executeRefundPayout } from "../services/settlements";
 import { runJobAgents } from "../services/agents";
 
@@ -31,6 +31,7 @@ function paymentConfiguration(res: Response) {
 }
 
 jobsRouter.post("/", async (req, res) => {
+  if (process.env.JOBS_PAUSED === "true") return res.status(503).json({ error: "jobs_paused" });
   const task = typeof req.body?.task === "string" ? req.body.task.trim() : "";
   const agentCount = req.body?.agentCount;
   const clientAddress = req.body?.clientAddress;
@@ -52,22 +53,60 @@ jobsRouter.post("/", async (req, res) => {
   } catch (error) {
     return res.status(503).json({ error: error instanceof Error ? error.message : "payment_not_ready" });
   }
+  try {
+    const gas = await getEscrowGasStatus();
+    if (!gas.sufficient) return res.status(503).json({ error: "escrow_gas_low", payoutsAvailable: gas.payoutsAvailable.toString() });
+  } catch (error) {
+    return res.status(503).json({ error: error instanceof Error ? error.message : "escrow_gas_status_unavailable" });
+  }
   const amount = payment.pricePerAgentBaseUnits * BigInt(agentCount);
   if (amount > (1n << 128n) - 1n) return res.status(400).json({ error: "quote_too_large" });
+  const configuredCap = process.env.MAX_ESCROW_BALANCE_USDC ?? "500";
+  let maximumBalance: bigint;
+  try {
+    maximumBalance = parseUnits(configuredCap, 6);
+    if (maximumBalance <= 0n) throw new Error("invalid cap");
+  } catch {
+    return res.status(503).json({ error: "escrow_capacity_check_unavailable" });
+  }
   const jobId = randomBytes(32).toString("hex");
   const quoteClient = await pool.connect();
   try {
     await quoteClient.query("BEGIN");
-    await quoteClient.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`quotes:${clientAddress.toLowerCase()}`]);
+    const capLock = await quoteClient.query<{ acquired: boolean }>("SELECT pg_try_advisory_xact_lock(hashtext($1)) AS acquired", ["jellyswarm:escrow-balance-cap"]);
+    if (!capLock.rows[0]?.acquired) {
+      await quoteClient.query("ROLLBACK");
+      return res.status(503).json({ error: "quote_capacity_check_busy" });
+    }
+    const walletLock = await quoteClient.query<{ acquired: boolean }>("SELECT pg_try_advisory_xact_lock(hashtext($1)) AS acquired", [`quotes:${clientAddress.toLowerCase()}`]);
+    if (!walletLock.rows[0]?.acquired) {
+      await quoteClient.query("ROLLBACK");
+      return res.status(409).json({ error: "quote_in_progress" });
+    }
+    let escrowBalance: bigint;
+    try {
+      escrowBalance = await getEscrowUsdcBalance();
+    } catch {
+      await quoteClient.query("ROLLBACK");
+      return res.status(503).json({ error: "escrow_capacity_check_unavailable" });
+    }
+    const reservations = await quoteClient.query<{ reserved: string }>(
+      `SELECT coalesce(sum(amount_base_units), 0)::text AS reserved FROM swarm_jobs
+       WHERE status = 'payment_pending' AND created_at > now() - interval '10 minutes'`,
+    );
+    if (escrowBalance + BigInt(reservations.rows[0]?.reserved ?? "0") + amount > maximumBalance) {
+      await quoteClient.query("ROLLBACK");
+      return res.status(503).json({ error: "escrow_at_capacity" });
+    }
     const outstandingQuotes = await quoteClient.query<{ count: number }>(
       `SELECT count(*)::int AS count FROM swarm_jobs
        WHERE client_address = $1 AND status = 'payment_pending'
-         AND created_at > now() - interval '24 hours'`,
+         AND created_at > now() - interval '10 minutes'`,
       [clientAddress.toLowerCase()],
     );
     if ((outstandingQuotes.rows[0]?.count ?? 0) >= 20) {
       await quoteClient.query("ROLLBACK");
-      return res.status(429).json({ error: "unpaid_quote_limit_exceeded", maximum: 20, windowHours: 24 });
+      return res.status(429).json({ error: "unpaid_quote_limit_exceeded", maximum: 20, windowMinutes: 10 });
     }
     await quoteClient.query(
       `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status)
@@ -145,6 +184,9 @@ jobsRouter.post("/:id/payment", async (req, res) => {
     return res.status(409).json({ error: "job_not_awaiting_payment", status: job.status });
   }
   const nowSeconds = Math.floor(Date.now() / 1000);
+  if (Date.now() - job.created_at.getTime() > paymentClaimLifetimeSeconds * 1000) {
+    return res.status(410).json({ error: "payment_quote_expired" });
+  }
   if (deadline <= nowSeconds || deadline > nowSeconds + paymentClaimLifetimeSeconds) {
     return res.status(403).json({ error: "payment_claim_expired" });
   }

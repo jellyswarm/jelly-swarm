@@ -228,10 +228,47 @@ function AdminPortal() {
     }
   };
 
+  const retryPayout = async () => {
+    if (!selected || !detail || !treasury) return;
+    const payout = detail.payouts.find((item) => item.status === "failed" && item.transactionHash);
+    if (!payout) return setDialog({ kind: "error", title: "No failed payout to retry", message: "Refresh the job details and select a failed payout with a transaction hash." });
+    const signer = account.address;
+    if (!signer) return setDialog({ kind: "error", title: "Connect the treasury wallet", message: "Connect the configured treasury wallet before authorizing this retry." });
+    if (signer.toLowerCase() !== treasury.toLowerCase()) return setDialog({ kind: "error", title: "Wrong wallet connected", message: `Connect the configured treasury wallet (${short(treasury)}).` });
+    if (account.chainId !== elysium.id) return setDialog({ kind: "error", title: "Switch to Elysium", message: "The payout retry must be signed on Elysium." });
+    setBusy(true);
+    try {
+      const deadline = Math.floor(Date.now() / 1000) + 300;
+      setDialog({ kind: "loading", title: "Preparing payout retry", message: "Loading the failed payout details for treasury authorization." });
+      const typed = await adminApi(`/jobs/${encodeURIComponent(selected.id)}/payout/retry/typed-data?kind=${encodeURIComponent(payout.kind)}&deadline=${deadline}`);
+      setDialog({ kind: "loading", title: "Approve payout retry", message: "Sign the retry authorization in the connected treasury wallet." });
+      const signature = await signTypedData(config, {
+        account: signer,
+        domain: typed.domain,
+        types: typed.types,
+        primaryType: typed.primaryType,
+        message: { ...typed.message, amount: BigInt(typed.message.amount), nonce: BigInt(typed.message.nonce), deadline: BigInt(typed.message.deadline) },
+      });
+      setDialog({ kind: "loading", title: "Retrying payout", message: "The backend is recording the treasury authorization and resuming settlement." });
+      await adminApi(`/jobs/${encodeURIComponent(selected.id)}/payout/retry`, {
+        method: "POST",
+        body: { kind: payout.kind, transactionHash: payout.transactionHash, deadline, signature },
+      });
+      const latest = await adminApi(`/jobs/${encodeURIComponent(selected.id)}`);
+      setDetail(latest);
+      await loadDashboard(filter, appliedSearch, false);
+      setDialog({ kind: "success", title: "Payout retry started", message: "The signed retry was accepted. The payout is processing with a fresh transaction nonce." });
+    } catch (err) {
+      setDialog({ kind: "error", title: "Could not retry payout", message: err.message || "The treasury-authorized retry could not be submitted.", requestId: err.requestId });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const statusCards = useMemo(() => [
     ["Running", ["queued", "running"]],
     ["Awaiting payment", ["payment_pending"]],
-    ["Needs review", ["failed"]],
+    ["Needs review", ["failed", "payout_failed"]],
     ["Payout pending", ["payout_pending", "settlement_pending"]],
     ["Settled", ["settled"]],
   ].map(([label, statuses]) => [label, statuses.reduce((sum, status) => sum + (summary?.statuses?.[status]?.count || 0), 0)])
@@ -276,8 +313,8 @@ function AdminPortal() {
                   <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find by job ID, wallet, or task" aria-label="Search jobs" />
                   <button className="admin-quiet" type="submit">Search</button>
                 </form>
-                <select value={filter} onChange={(event) => { setFilter(event.target.value); void loadDashboard(event.target.value, appliedSearch); }} aria-label="Filter jobs">
-                  <option value="stuck">Stalled work · needs attention</option><option value="payment_pending">Awaiting payment</option><option value="failed">Failed · resolve dispute</option><option value="settlement_pending">Refund pending</option><option value="payout_pending">Payout pending</option><option value="running">Running</option><option value="queued">Queued</option><option value="settled">Settled</option><option value="all">All jobs</option>
+              <select value={filter} onChange={(event) => { setFilter(event.target.value); void loadDashboard(event.target.value, appliedSearch); }} aria-label="Filter jobs">
+                  <option value="stuck">Stalled work · needs attention</option><option value="payment_pending">Awaiting payment</option><option value="failed">Failed · resolve dispute</option><option value="payout_failed">Payout failed · operator action</option><option value="settlement_pending">Refund pending</option><option value="payout_pending">Payout pending</option><option value="running">Running</option><option value="queued">Queued</option><option value="settled">Settled</option><option value="all">All jobs</option>
                 </select>
               </div>
             </div>
@@ -302,6 +339,9 @@ function AdminPortal() {
               {detail.job.status === "failed" && <div className="admin-refund"><b>Resolve failed job</b><p>Choose the client refund share. The treasury wallet must approve and sign the decision.</p><label htmlFor="refund-share">Client share</label><select id="refund-share" value={shareBps} onChange={(event) => setShareBps(Number(event.target.value))}><option value={10000}>100% client refund</option><option value={7000}>70% client / 30% treasury</option><option value={5000}>50% client / 50% treasury</option></select>
                 {account.address ? <div className={`admin-signer ${account.address.toLowerCase() === treasury.toLowerCase() ? "is-valid" : "is-invalid"}`}><span>{account.address.toLowerCase() === treasury.toLowerCase() ? "Treasury wallet connected" : "Connected wallet does not match treasury"}</span><code>{short(account.address, 8, 6)}</code>{account.chainId !== elysium.id && <button className="admin-quiet" type="button" onClick={() => void switchToElysium()}>Switch to Elysium</button>}</div> : <button className="admin-quiet" type="button" onClick={() => openConnectModal?.()}>Connect treasury wallet</button>}
                 <button className="admin-primary" type="button" onClick={() => void issueRefund()} disabled={busy || !treasury || !account.address || account.address.toLowerCase() !== treasury.toLowerCase() || account.chainId !== elysium.id}>Review and sign refund</button><small>Requires an admin session and a signature from the configured treasury wallet.</small></div>}
+              {detail.job.status === "payout_failed" && <div className="admin-refund"><b>Retry failed payout</b><p>The failed transaction stays recorded. A fresh treasury signature is required before sending a replacement.</p>
+                {account.address ? <div className={`admin-signer ${account.address.toLowerCase() === treasury.toLowerCase() ? "is-valid" : "is-invalid"}`}><span>{account.address.toLowerCase() === treasury.toLowerCase() ? "Treasury wallet connected" : "Connected wallet does not match treasury"}</span><code>{short(account.address, 8, 6)}</code>{account.chainId !== elysium.id && <button className="admin-quiet" type="button" onClick={() => void switchToElysium()}>Switch to Elysium</button>}</div> : <button className="admin-quiet" type="button" onClick={() => openConnectModal?.()}>Connect treasury wallet</button>}
+                <button className="admin-primary" type="button" onClick={() => void retryPayout()} disabled={busy || !treasury || !account.address || account.address.toLowerCase() !== treasury.toLowerCase() || account.chainId !== elysium.id}>Review and sign payout retry</button><small>Requires an admin session and a signature from the configured treasury wallet.</small></div>}
               <details className="admin-agents"><summary>Agent work ({detail.agents.length})</summary>{detail.agents.map((agent) => <article key={agent.agentNumber}><b>Agent {agent.agentNumber} · {agent.status}</b>{agent.errorCode && <p>{agent.errorCode}</p>}{agent.output && <p>{agent.output}</p>}</article>)}</details>
             </>}
           </section>

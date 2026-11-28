@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/status-live-2ea44f" alt="Live" />
   <img src="https://img.shields.io/badge/network-Elysium-6554c0" alt="Elysium" />
   <img src="https://img.shields.io/badge/payment-USDC-2775ca?logo=circle" alt="USDC" />
-  <img src="https://img.shields.io/badge/workers-up%20to%20247-13a89e" alt="Up to 247 agents" />
+  <img src="https://img.shields.io/badge/API%20limit-247%20agents-13a89e" alt="API accepts up to 247 agents" />
   <img src="https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun&logoColor=000" alt="Bun" />
   <img src="https://img.shields.io/badge/frontend-Vite-646cff?logo=vite&logoColor=fff" alt="Vite" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg" alt="MIT License" /></a>
@@ -38,7 +38,7 @@ JellySwarm is a research and analysis tool. Review important claims and sources 
 
 ## Pay and run a job
 
-Jobs run on Elysium and are paid upfront in USDC. Choose either the x402 payment flow or send USDC directly from your wallet. Your wallet also needs a little HYPE for network gas. The current price is **0.30 USDC per agent**, including synthesis.
+Jobs run on Elysium and are paid upfront in USDC. The app offers a custom direct-transfer flow using an x402-format 402 quote, or a direct USDC quote. It is not standard facilitator-based x402 settlement. Your wallet needs HYPE for the payment gas; the escrow wallet pays gas for payouts. The current price is **0.30 USDC per agent**, including synthesis.
 
 ## Live service
 
@@ -49,6 +49,10 @@ Jobs run on Elysium and are paid upfront in USDC. Choose either the x402 payment
 ### A real job, from quote to settlement
 
 We ran a one-agent job against the production API and paid for it with 0.30 USDC on Elysium. The job completed, returned its result, and settled the full payment to the configured treasury. The [live-run record](https://github.com/jellyswarm/jelly-swarm/blob/main/live-run-0xaab237d9a65760c1a254c83a5d0a03bb01ae832b5eef40806b7769d462025340.yaml) includes the API requests and responses, transaction hashes, and what the run verified.
+
+That record demonstrates one agent on the build it names. The API accepts requests up to 247 agents, but we have not published a production run at that size. See the [public proof page](https://www.jellyswarm.app/proof) for the addresses, transaction links, and limits of the evidence.
+
+The public repository is a sanitized mirror of development history. It omits local planning material, environment files, and the archived legacy application.
 
 ## Run the frontend locally
 

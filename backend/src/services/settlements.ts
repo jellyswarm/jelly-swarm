@@ -1,4 +1,5 @@
 import type { Address, Hash } from "viem";
+import { randomUUID } from "node:crypto";
 import { pool } from "../db";
 import { broadcastEscrowTransfer, getChainClient, getPaymentConfig, getRecommendedGasPrice, prepareEscrowTransfer } from "./chain";
 
@@ -23,6 +24,7 @@ type PayoutIntent = {
   replacement_count: number;
   broadcast_at: Date | null;
   created_at: Date;
+  abandoned_hashes?: string[];
 };
 
 const nonceLock = "jellyswarm:escrow-payout-nonce";
@@ -48,17 +50,27 @@ function payoutErrorDetail(error: unknown): string {
 }
 
 async function lockJob(jobId: string, run: () => Promise<{ status: string; transactions: string[] }>) {
-  const connection = await pool.connect();
+  const lockToken = randomUUID();
+  const acquired = await pool.query(
+    `INSERT INTO swarm_payout_job_locks (job_id, lock_token, expires_at)
+     VALUES ($1, $2, now() + interval '5 minutes')
+     ON CONFLICT (job_id) DO UPDATE SET lock_token = EXCLUDED.lock_token, expires_at = EXCLUDED.expires_at
+     WHERE swarm_payout_job_locks.expires_at < now()
+     RETURNING job_id`,
+    [jobId, lockToken],
+  );
+  if (!acquired.rowCount) return { status: "payout_busy", transactions: [] as string[] };
   try {
-    await connection.query("SELECT pg_advisory_lock(hashtext($1))", [jobId]);
     return await run();
   } finally {
-    try {
-      await connection.query("SELECT pg_advisory_unlock(hashtext($1))", [jobId]);
-    } finally {
-      connection.release();
-    }
+    await pool.query("DELETE FROM swarm_payout_job_locks WHERE job_id = $1 AND lock_token = $2", [jobId, lockToken]).catch(() => {});
   }
+}
+
+async function parkPayout(jobId: string, kind: "client" | "treasury", errorCode: string): Promise<void> {
+  await pool.query("UPDATE swarm_payouts SET status = 'failed', error_code = $3, updated_at = now() WHERE job_id = $1 AND kind = $2", [jobId, kind, errorCode]);
+  await pool.query("UPDATE swarm_jobs SET status = 'payout_failed', error_code = $2, updated_at = now() WHERE id = $1 AND status IN ('payout_pending', 'settlement_pending')", [jobId, errorCode]);
+  console.error(JSON.stringify({ event: "payout_parked_for_operator", jobId, kind, errorCode }));
 }
 
 async function persistSignedIntent(jobId: string, kind: "client" | "treasury", recipient: Address, amount: bigint): Promise<PayoutIntent> {
@@ -76,6 +88,7 @@ async function persistSignedIntent(jobId: string, kind: "client" | "treasury", r
     const found = await lockConnection.query<PayoutIntent>(
       `SELECT recipient, amount_base_units, status, nonce, raw_transaction, transaction_hash
               , gas_price, replaced_hashes, replacement_count, broadcast_at, created_at
+              , abandoned_hashes
        FROM swarm_payouts WHERE job_id = $1 AND kind = $2 FOR UPDATE`,
       [jobId, kind],
     );
@@ -133,6 +146,7 @@ async function replaceStuckIntent(jobId: string, kind: "client" | "treasury"): P
     const result = await connection.query<PayoutIntent>(
       `SELECT recipient, amount_base_units, status, nonce, raw_transaction, transaction_hash,
               gas_price, replaced_hashes, replacement_count, broadcast_at, created_at
+              , abandoned_hashes
        FROM swarm_payouts WHERE job_id = $1 AND kind = $2 FOR UPDATE`,
       [jobId, kind],
     );
@@ -215,13 +229,19 @@ async function trackedTransferInternal(
         await pool.query(`UPDATE swarm_jobs SET ${column} = $2, updated_at = now() WHERE id = $1`, [jobId, hash]);
         return hash;
       }
-      await pool.query(
-        "UPDATE swarm_payouts SET status = 'failed', error_code = 'payout_transaction_reverted', updated_at = now() WHERE job_id = $1 AND kind = $2",
-        [jobId, kind],
-      );
+      await parkPayout(jobId, kind, "payout_transaction_reverted");
       throw new Error("payout_transaction_reverted");
     } catch (error) {
       if (error instanceof Error && error.message === "payout_transaction_reverted") throw error;
+    }
+  }
+
+  if (intent.nonce !== null) {
+    const { escrow } = getPaymentConfig();
+    const minedNonce = await getChainClient().getTransactionCount({ address: escrow, blockTag: "latest" });
+    if (minedNonce > BigInt(intent.nonce)) {
+      await parkPayout(jobId, kind, "payout_nonce_used_by_unknown_transaction");
+      throw new Error("payout_nonce_used_by_unknown_transaction");
     }
   }
 
@@ -251,10 +271,7 @@ async function trackedTransferInternal(
     throw new Error("payout_confirmation_pending");
   }
   if (receipt.status !== "success") {
-    await pool.query(
-      "UPDATE swarm_payouts SET status = 'failed', error_code = 'payout_transaction_reverted', updated_at = now() WHERE job_id = $1 AND kind = $2",
-      [jobId, kind],
-    );
+    await parkPayout(jobId, kind, "payout_transaction_reverted");
     throw new Error("payout_transaction_reverted");
   }
   await pool.query(
@@ -277,6 +294,9 @@ async function trackedTransfer(
     return await trackedTransferInternal(jobId, kind, recipient, amount, existingHash);
   } catch (error) {
     const errorCode = payoutErrorCode(error);
+    if (["payout_transaction_reverted", "payout_nonce_used_by_unknown_transaction", "payout_transaction_hash_mismatch", "payout_intent_mismatch"].includes(errorCode)) {
+      await parkPayout(jobId, kind, errorCode).catch(() => {});
+    }
     await pool.query(
       "UPDATE swarm_payouts SET error_code = $3, updated_at = now() WHERE job_id = $1 AND kind = $2 AND status <> 'confirmed'",
       [jobId, kind, errorCode],
@@ -354,6 +374,8 @@ export async function executeRefundPayout(jobId: string) {
 /** Start a payout retry without holding an HTTP request open while confirmations arrive. */
 export function schedulePayoutRecovery(jobId: string, status: "payout_pending" | "settlement_pending"): void {
   if (scheduledPayouts.has(jobId)) return;
+  const maximum = Math.min(10, Math.max(1, Number(process.env.MAX_CONCURRENT_PAYOUTS ?? 2) || 2));
+  if (scheduledPayouts.size >= maximum) return;
   const execute = status === "payout_pending" ? executeSuccessPayout : executeRefundPayout;
   const attempt = execute(jobId)
     .then((result) => {
@@ -364,4 +386,38 @@ export function schedulePayoutRecovery(jobId: string, status: "payout_pending" |
     })
     .finally(() => scheduledPayouts.delete(jobId));
   scheduledPayouts.set(jobId, attempt);
+}
+
+export async function retryFailedPayout(jobId: string, kind: "client" | "treasury", transactionHash: string, signature: string) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const payout = await client.query<{ transaction_hash: string | null; status: string }>(
+      "SELECT transaction_hash, status FROM swarm_payouts WHERE job_id = $1 AND kind = $2 FOR UPDATE",
+      [jobId, kind],
+    );
+    if (!payout.rows[0] || payout.rows[0].status !== "failed" || payout.rows[0].transaction_hash?.toLowerCase() !== transactionHash.toLowerCase()) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    const updated = await client.query(
+      `UPDATE swarm_payouts SET abandoned_hashes = array_append(abandoned_hashes, transaction_hash),
+              transaction_hash = NULL, raw_transaction = NULL, nonce = NULL, gas_price = NULL,
+              status = 'prepared', error_code = NULL, broadcast_at = NULL, retry_signature = $3, updated_at = now()
+       WHERE job_id = $1 AND kind = $2 AND status = 'failed' RETURNING job_id`,
+      [jobId, kind, signature],
+    );
+    await client.query(
+      `UPDATE swarm_jobs SET status = CASE WHEN settlement_share_bps IS NULL THEN 'payout_pending' ELSE 'settlement_pending' END,
+              error_code = NULL, updated_at = now() WHERE id = $1 AND status = 'payout_failed'`,
+      [jobId],
+    );
+    await client.query("COMMIT");
+    return Boolean(updated.rowCount);
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }

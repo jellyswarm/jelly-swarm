@@ -63,6 +63,17 @@ describe("forward", () => {
     expect(seen).toBeUndefined();
   });
 
+  test("forwards the treasury-signed payout retry admin flow", async () => {
+    await forward({
+      method: "GET",
+      url: `/api/admin/jobs/${JOB}/payout/retry/typed-data?kind=treasury&deadline=123`,
+      env: env(),
+      cookie: "jellyswarm_admin=session-value; other=ignored",
+    });
+    expect(seen.path).toBe(`/admin/jobs/${JOB}/payout/retry/typed-data`);
+    expect(seen.key).toBe("secret-key");
+  });
+
   test("accepts the key saved as API_KEY", async () => {
     await forward({ method: "GET", url: `/api/jobs/${JOB}`, env: { BACKEND_API_URL: env().BACKEND_API_URL, API_KEY: "alt-key" } });
     expect(seen.key).toBe("alt-key");

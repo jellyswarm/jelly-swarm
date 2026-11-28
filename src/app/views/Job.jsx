@@ -19,6 +19,7 @@ const RAIL = {
   settled: "ddddd",
   failed: "ddb__",
   settlement_pending: "ddb_n",
+  payout_failed: "dddb_",
 };
 const RAIL_STATE = { d: "done", n: "now", b: "bad", _: "" };
 
@@ -348,7 +349,7 @@ export default function Job() {
         )}
         {(job.status === "queued" || job.status === "running") && <RunningBox job={job} n={n} agents={agents} />}
         {(job.status === "payout_pending" || job.status === "settled") && <ResultBox job={job} onCopy={copy} />}
-        {(job.status === "failed" || job.status === "settlement_pending") && <FailedBox job={job} id={id} />}
+        {(job.status === "failed" || job.status === "settlement_pending" || job.status === "payout_failed") && <FailedBox job={job} id={id} />}
       </>
     );
   }
@@ -542,10 +543,13 @@ function ResultBox({ job, onCopy }) {
 function FailedBox({ job, id }) {
   const share = Number(job.settlementShareBps || 0);
   const refunding = job.status === "settlement_pending";
+  const payoutFailed = job.status === "payout_failed";
   return (
     <div className="pay-box">
       <div className="notice">
-        {refunding
+        {payoutFailed
+          ? "The payout needs operator review. The JellySwarm team has been notified; your payment is not settled yet."
+          : refunding
           ? `Your refund${share ? ` of ${share / 100}%` : ""} has been approved and is being sent to your wallet.`
           : "The agents couldn't finish this job. The JellySwarm team reviews every failed job and returns 50%, 70% or 100% of your payment to your wallet."}
       </div>

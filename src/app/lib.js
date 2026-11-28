@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 export const MAX_AGENTS = 247;
 export const PRICE_PER_AGENT = 300_000n; // 0.30 USDC, display estimate only: the API quote is authoritative.
 export const JOB_ID = /^0x[0-9a-fA-F]{64}$/;
-export const LIVE = new Set(["queued", "running", "payout_pending", "settlement_pending"]);
-export const ACTIVE = new Set(["payment_pending", "queued", "running", "payout_pending", "settlement_pending"]);
+export const LIVE = new Set(["queued", "running", "payout_pending", "settlement_pending", "payout_failed"]);
+export const ACTIVE = new Set(["payment_pending", "queued", "running", "payout_pending", "settlement_pending", "payout_failed"]);
 export const JELLIES = ["jelly-mint.png", "jelly-cube.png", "jelly-sky.png", "jelly-a.png", "jelly-c.png"];
 
 export const STATUS = {
@@ -16,6 +16,7 @@ export const STATUS = {
   settled: { label: "Settled", tone: "good" },
   failed: { label: "Failed · under review", tone: "bad" },
   settlement_pending: { label: "Refund being paid", tone: "warn" },
+  payout_failed: { label: "Payout needs operator review", tone: "bad" },
 };
 
 export const short = (s, a = 6, b = 4) => (s && s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : s || "");
@@ -44,6 +45,12 @@ export const ERRORS = {
   job_not_awaiting_payment: "This job isn't waiting for a payment anymore.",
   job_payment_already_recorded: "A payment is already recorded for this job.",
   quote_too_large: "That quote is too large. Try fewer agents.",
+  escrow_gas_low: "New jobs are paused until the escrow wallet has enough HYPE to pay out completed jobs.",
+  escrow_at_capacity: "New jobs are temporarily paused while the escrow balance is at its safety limit.",
+  quote_capacity_check_busy: "The escrow safety check is busy. Please wait a moment and request your quote again.",
+  quote_in_progress: "A quote for this wallet is already being prepared. Please wait and try again.",
+  jobs_paused: "New jobs are temporarily paused. Please try again later.",
+  payment_quote_expired: "This quote expired. Create a new quote before paying.",
   backend_unavailable: "JellySwarm is unreachable right now. Please try again shortly.",
   backend_proxy_not_configured: "The app isn't connected to JellySwarm yet. Please contact the team.",
   unauthorized: "The app isn't connected to JellySwarm correctly. Please contact the team.",

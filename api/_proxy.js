@@ -10,12 +10,16 @@ const JOB_READ = new RegExp(`^/jobs/${JOB_ID}(?:/agents)?$`);
 const ADMIN_JOB = new RegExp(`^/admin/jobs/${JOB_ID}$`);
 const ADMIN_SETTLEMENT_DATA = new RegExp(`^/admin/jobs/${JOB_ID}/settlement/typed-data$`);
 const ADMIN_SETTLEMENT = new RegExp(`^/admin/jobs/${JOB_ID}/settlement$`);
+const ADMIN_PAYOUT_RETRY_DATA = new RegExp(`^/admin/jobs/${JOB_ID}/payout/retry/typed-data$`);
+const ADMIN_PAYOUT_RETRY = new RegExp(`^/admin/jobs/${JOB_ID}/payout/retry$`);
 
 function isAdminAllowed(method, path) {
   if (path === "/admin/session") return ["GET", "POST", "DELETE"].includes(method);
   if (["/admin/config", "/admin/summary", "/admin/jobs"].includes(path)) return method === "GET";
   if (method === "GET" && (ADMIN_JOB.test(path) || ADMIN_SETTLEMENT_DATA.test(path))) return true;
   if (method === "POST" && ADMIN_SETTLEMENT.test(path)) return true;
+  if (method === "GET" && ADMIN_PAYOUT_RETRY_DATA.test(path)) return true;
+  if (method === "POST" && ADMIN_PAYOUT_RETRY.test(path)) return true;
   return false;
 }
 

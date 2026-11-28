@@ -10,7 +10,7 @@ import {
   setAdminSessionCookie,
 } from "../services/admin-auth";
 import { getChainConfig, getPaymentConfig } from "../services/chain";
-import { schedulePayoutRecovery } from "../services/settlements";
+import { retryFailedPayout, schedulePayoutRecovery } from "../services/settlements";
 
 export const adminRouter = Router();
 
@@ -25,10 +25,21 @@ const settlementTypes = {
     { name: "deadline", type: "uint256" },
   ],
 } as const;
-const allowedStatuses = new Set(["all", "payment_pending", "queued", "running", "payout_pending", "failed", "settlement_pending", "settled"]);
+const payoutRetryTypes = {
+  PayoutRetry: [
+    { name: "jobId", type: "bytes32" },
+    { name: "transactionHash", type: "bytes32" },
+    { name: "recipient", type: "address" },
+    { name: "amount", type: "uint256" },
+    { name: "nonce", type: "uint256" },
+    { name: "deadline", type: "uint256" },
+  ],
+} as const;
+const allowedStatuses = new Set(["all", "payment_pending", "queued", "running", "payout_pending", "payout_failed", "failed", "settlement_pending", "settled"]);
 const jobIdPattern = /^(?:0x)?[\da-fA-F]{64}$/;
 const stuckJobSql = `(
-  (status IN ('queued', 'running', 'payout_pending', 'settlement_pending') AND updated_at < now() - interval '15 minutes')
+  status = 'payout_failed'
+  OR (status IN ('queued', 'running', 'payout_pending', 'settlement_pending') AND updated_at < now() - interval '15 minutes')
   OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at < now()))
 )`;
 
@@ -170,6 +181,71 @@ adminRouter.get("/jobs/:id/settlement/typed-data", async (req, res) => {
       deadline: String(deadline),
     },
   });
+});
+
+adminRouter.get("/jobs/:id/payout/retry/typed-data", async (req, res) => {
+  const id = req.params.id.replace(/^0x/, "").toLowerCase();
+  const kind = req.query.kind;
+  const deadline = Number(req.query.deadline);
+  if (!jobIdPattern.test(req.params.id) || !["client", "treasury"].includes(String(kind)) || !Number.isSafeInteger(deadline)) {
+    return adminError(res, 400, "invalid_payout_retry");
+  }
+  if (deadline <= Math.floor(Date.now() / 1000) || deadline > Math.floor(Date.now() / 1000) + 3600) return adminError(res, 400, "payout_retry_deadline_invalid");
+  const result = await pool.query<{ transaction_hash: string | null; recipient: string; amount_base_units: string; nonce: string | null; status: string }>(
+    "SELECT p.transaction_hash, p.recipient, p.amount_base_units, p.nonce, p.status FROM swarm_payouts p JOIN swarm_jobs j ON j.id = p.job_id WHERE p.job_id = $1 AND p.kind = $2 AND j.status = 'payout_failed'",
+    [id, kind],
+  );
+  const payout = result.rows[0];
+  if (!payout || payout.status !== "failed" || !payout.transaction_hash || payout.nonce === null) return adminError(res, 409, "failed_payout_not_retryable");
+  const payment = getPaymentConfig();
+  const chain = getChainConfig();
+  return res.json({
+    domain: { name: "JellySwarmPayoutRetry", version: "1", chainId: chain.id, verifyingContract: payment.escrow },
+    types: payoutRetryTypes,
+    primaryType: "PayoutRetry",
+    message: { jobId: `0x${id}`, transactionHash: payout.transaction_hash, recipient: payout.recipient, amount: payout.amount_base_units, nonce: payout.nonce, deadline: String(deadline) },
+  });
+});
+
+adminRouter.post("/jobs/:id/payout/retry", async (req, res) => {
+  const id = req.params.id.replace(/^0x/, "").toLowerCase();
+  const { kind, transactionHash, deadline, signature } = req.body ?? {};
+  if (!jobIdPattern.test(req.params.id) || !["client", "treasury"].includes(kind) ||
+      typeof transactionHash !== "string" || !/^0x[\da-fA-F]{64}$/.test(transactionHash) ||
+      !Number.isSafeInteger(deadline) || typeof signature !== "string" || !/^0x[\da-fA-F]{130}$/.test(signature)) {
+    return adminError(res, 400, "invalid_payout_retry");
+  }
+  if (deadline <= Math.floor(Date.now() / 1000) || deadline > Math.floor(Date.now() / 1000) + 3600) return adminError(res, 400, "payout_retry_deadline_invalid");
+  const treasury = process.env.TREASURY_PUBLIC_KEY;
+  const payment = getPaymentConfig();
+  if (!treasury || !/^0x[\da-fA-F]{40}$/.test(treasury)) return adminError(res, 503, "treasury_signer_not_configured");
+  const result = await pool.query<{ transaction_hash: string | null; recipient: string; amount_base_units: string; nonce: string | null; status: string }>(
+    "SELECT p.transaction_hash, p.recipient, p.amount_base_units, p.nonce, p.status FROM swarm_payouts p JOIN swarm_jobs j ON j.id = p.job_id WHERE p.job_id = $1 AND p.kind = $2 AND j.status = 'payout_failed'",
+    [id, kind],
+  );
+  const payout = result.rows[0];
+  if (!payout || payout.status !== "failed" || !payout.transaction_hash || payout.nonce === null || payout.transaction_hash.toLowerCase() !== transactionHash.toLowerCase()) return adminError(res, 409, "failed_payout_not_retryable");
+  const chain = getChainConfig();
+  let recovered: string;
+  try {
+    recovered = await recoverTypedDataAddress({
+      domain: { name: "JellySwarmPayoutRetry", version: "1", chainId: chain.id, verifyingContract: payment.escrow },
+      types: payoutRetryTypes,
+      primaryType: "PayoutRetry",
+      message: { jobId: `0x${id}` as Hash, transactionHash: transactionHash as Hash, recipient: payout.recipient as `0x${string}`, amount: BigInt(payout.amount_base_units), nonce: BigInt(payout.nonce), deadline: BigInt(deadline) },
+      signature: signature as Hash,
+    });
+  } catch {
+    return adminError(res, 400, "invalid_payout_retry_signature");
+  }
+  if (recovered.toLowerCase() !== treasury.toLowerCase()) return adminError(res, 403, "unauthorized_treasury_signature");
+  const retried = await retryFailedPayout(id, kind, transactionHash, signature);
+  if (!retried) return adminError(res, 409, "failed_payout_not_retryable");
+  const job = await pool.query<{ status: "payout_pending" | "settlement_pending" }>("SELECT status FROM swarm_jobs WHERE id = $1", [id]);
+  const status = job.rows[0]?.status ?? "payout_pending";
+  console.info(JSON.stringify({ event: "payout_retry_authorized", requestId: res.getHeader("x-request-id"), jobId: id, kind }));
+  schedulePayoutRecovery(id, status);
+  return res.status(202).json({ jobId: `0x${id}`, status, payoutStatus: "processing" });
 });
 
 adminRouter.post("/jobs/:id/settlement", async (req, res) => {

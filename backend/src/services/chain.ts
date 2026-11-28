@@ -50,6 +50,13 @@ export const erc20Abi = [
     inputs: [],
     outputs: [{ name: "", type: "uint8" }],
   },
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
 ] as const;
 
 export const paymentClaimTypes = {
@@ -89,6 +96,60 @@ export async function getRecommendedGasPrice(): Promise<bigint> {
   const [networkGasPrice, block] = await Promise.all([client.getGasPrice(), client.getBlock({ blockTag: "latest" })]);
   const baseFeeFloor = block.baseFeePerGas ? block.baseFeePerGas * 125n / 100n + 1n : 0n;
   return networkGasPrice > baseFeeFloor ? networkGasPrice : baseFeeFloor;
+}
+
+let escrowGasCache: { checkedAt: number; payoutsAvailable: bigint } | undefined;
+let escrowGasInFlight: Promise<bigint> | undefined;
+
+export async function getEscrowGasStatus(): Promise<{ payoutsAvailable: bigint; minimumPayouts: bigint; sufficient: boolean }> {
+  const configuredMinimum = Number(process.env.MIN_ESCROW_PAYOUTS_OF_GAS ?? "10");
+  if (!Number.isSafeInteger(configuredMinimum) || configuredMinimum < 1) throw new Error("escrow_gas_guard_config_invalid");
+  const minimumPayouts = BigInt(configuredMinimum);
+  const now = Date.now();
+  if (escrowGasCache && now - escrowGasCache.checkedAt < 60_000) {
+    return { payoutsAvailable: escrowGasCache.payoutsAvailable, minimumPayouts, sufficient: escrowGasCache.payoutsAvailable >= minimumPayouts };
+  }
+  if (!escrowGasInFlight) {
+    escrowGasInFlight = (async () => {
+      const { escrow } = getPaymentConfig();
+      const client = getChainClient();
+      const [gasPrice, balance] = await Promise.all([
+        getRecommendedGasPrice(),
+        client.getBalance({ address: escrow }),
+      ]);
+      const configuredGasLimit = Number(process.env.ESCROW_PAYOUT_GAS_LIMIT ?? "65000");
+      if (!Number.isSafeInteger(configuredGasLimit) || configuredGasLimit < 21_000) throw new Error("escrow_gas_guard_config_invalid");
+      const bufferedGasPrice = gasPrice * 125n / 100n + 1n;
+      const perPayout = BigInt(configuredGasLimit) * bufferedGasPrice;
+      return perPayout === 0n ? 0n : balance / perPayout;
+    })();
+  }
+  try {
+    const payoutsAvailable = await escrowGasInFlight;
+    escrowGasCache = { checkedAt: Date.now(), payoutsAvailable };
+    console.info(JSON.stringify({ event: "escrow_gas_checked", payoutsAvailable: payoutsAvailable.toString(), minimumPayouts: minimumPayouts.toString() }));
+    if (payoutsAvailable < minimumPayouts) console.warn(JSON.stringify({ event: "escrow_gas_low", payoutsAvailable: payoutsAvailable.toString(), minimumPayouts: minimumPayouts.toString() }));
+    return { payoutsAvailable, minimumPayouts, sufficient: payoutsAvailable >= minimumPayouts };
+  } finally {
+    escrowGasInFlight = undefined;
+  }
+}
+
+export async function getEscrowUsdcBalance(): Promise<bigint> {
+  const payment = getPaymentConfig();
+  return getChainClient().readContract({ address: payment.usdc, abi: erc20Abi, functionName: "balanceOf", args: [payment.escrow] });
+}
+
+export async function getEscrowOutflows(fromBlock: bigint, toBlock: bigint) {
+  const payment = getPaymentConfig();
+  return getChainClient().getContractEvents({
+    address: payment.usdc,
+    abi: erc20Abi,
+    eventName: "Transfer",
+    args: { from: payment.escrow },
+    fromBlock,
+    toBlock,
+  });
 }
 
 export function getPaymentConfig() {

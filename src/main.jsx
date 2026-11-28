@@ -9,6 +9,7 @@ import HowItWorks from "./site/HowItWorks.jsx";
 import System from "./site/System.jsx";
 import Roadmap from "./site/Roadmap.jsx";
 import Whitepaper from "./site/Whitepaper.jsx";
+import Proof from "./site/Proof.jsx";
 
 // The app (RainbowKit, wagmi, viem) loads only when someone opens it.
 const AppRoot = lazy(() => import("./app/AppRoot.jsx"));
@@ -42,6 +43,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/system" element={<System />} />
         <Route path="/roadmap" element={<Roadmap />} />
         <Route path="/whitepaper" element={<Whitepaper />} />
+        <Route path="/proof" element={<Proof />} />
         <Route path="/admin" element={<Suspense fallback={<AppLoading />}><AdminPortal /></Suspense>} />
         <Route
           path="/app/*"

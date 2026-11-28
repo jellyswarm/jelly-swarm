@@ -10,6 +10,7 @@ const NAV = [
   ["/how-it-works", "How it works"],
   ["/roadmap", "Roadmap"],
   ["/whitepaper", "Whitepaper"],
+  ["/proof", "Proof"],
 ];
 
 export function SiteHeader() {
@@ -82,6 +83,7 @@ export function SiteFooter({ word = true }) {
           <Link to="/system">The system</Link>
           <Link to="/roadmap">Roadmap</Link>
           <Link to="/whitepaper">Whitepaper</Link>
+          <Link to="/proof">Public proof</Link>
           <Link to="/app">Launch app</Link>
         </nav>
       </div>

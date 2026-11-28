@@ -1,0 +1,18 @@
+# JellySwarm
+
+JellySwarm coordinates independent AI agents around one task and synthesizes their findings into one result.
+
+- Website: https://www.jellyswarm.app
+- Whitepaper: https://www.jellyswarm.app/whitepaper
+- Roadmap: https://www.jellyswarm.app/roadmap
+- Public proof and addresses: https://www.jellyswarm.app/proof
+- API health (public): https://api.jellyswarm.app/health
+- Source and live-run record: https://github.com/jellyswarm/jelly-swarm
+- Network: Elysium, chain ID 99901
+- Payment asset: USDC at 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65
+- Escrow: EOA wallet at 0x9392cc8C422B1e29C1648e0B535c4670B822FabD
+- Treasury: 0xd6E61184696D4A8c08aB0bbFEACfE38b32517d2a
+- Configured API limit: 1–247 agents. The public live run demonstrates one agent; it does not establish 247-agent performance.
+- Payment description: x402-format 402 quote with a custom direct USDC transfer and signed payment claim; not standard facilitator-based x402 settlement.
+- Custody: payments are held in a JellySwarm-controlled EOA escrow wallet, not a smart contract.
+- AI output can be incorrect and should be independently reviewed.

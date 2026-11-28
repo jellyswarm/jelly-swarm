@@ -24,6 +24,7 @@ export default function Swarm() {
           <SectionHead eyebrow="The agents" title={<>Each agent works <em>on its own.</em></>} style={{ margin: 0 }}>
             Every agent gets the same task and answers it independently. They don't copy each other, so you see where they
             agree and where they don't. Choose from 1 agent for a quick take to 247 for the widest view.
+            <br /><small>The API accepts up to 247 agents; the public production record currently demonstrates one agent.</small>
           </SectionHead>
           <img className="jelly-portrait" src={media("jelly-mint.png")} alt="A mint JellySwarm agent waving" />
         </div>

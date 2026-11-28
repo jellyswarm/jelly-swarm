@@ -52,7 +52,7 @@ We ran a one-agent job against the production API and paid for it with 0.30 USDC
 
 That record demonstrates one agent on the build it names. The API accepts requests up to 247 agents, but we have not published a production run at that size. See the [public proof page](https://www.jellyswarm.app/proof) for the addresses, transaction links, and limits of the evidence.
 
-The public repository is a sanitized mirror of development history. It omits local planning material, environment files, and the archived legacy application.
+Commit identities in this repository are normalized to the JellySwarm project identity. Development-only material, environment files, and the archived application are omitted.
 
 ## Run the frontend locally
 

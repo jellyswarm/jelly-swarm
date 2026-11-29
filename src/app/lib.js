@@ -58,6 +58,9 @@ export const ERRORS = {
   quote_in_progress: "A quote for this wallet is already being prepared. Please wait and try again.",
   jobs_paused: "New jobs are temporarily paused. Please try again later.",
   payment_quote_expired: "This quote expired. Create a new quote before paying.",
+  invalid_history_signature: "Your history sign-in didn't check out. Sign again to load your history.",
+  history_signature_expired: "Your history sign-in expired. Sign again to load your history.",
+  rate_limit_exceeded: "Too many requests. Please wait a minute and try again.",
   backend_unavailable: "JellySwarm is unreachable right now. Please try again shortly.",
   backend_proxy_not_configured: "The app isn't connected to JellySwarm yet. Please contact the team.",
   unauthorized: "The app isn't connected to JellySwarm correctly. Please contact the team.",
@@ -119,13 +122,90 @@ export function saveJob(input) {
   const i = jobs.findIndex((j) => j.jobId === patch.jobId);
   if (i >= 0) jobs[i] = { ...jobs[i], ...patch };
   else jobs.unshift({ createdAt: Date.now(), ...patch });
-  cache = jobs.slice(0, 100);
+  write(jobs);
+}
+
+const MAX_STORED = 200;
+function write(jobs) {
+  cache = jobs.slice(0, MAX_STORED);
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(cache));
   } catch {
     /* storage blocked: the job still works for this session */
   }
   listeners.forEach((fn) => fn());
+}
+
+/** Merges jobs loaded from the wallet's history into this browser's list, newest first. */
+export function mergeJobs(list) {
+  const jobs = [...read()];
+  for (const input of list) {
+    const patch = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined && v !== null));
+    const i = jobs.findIndex((j) => j.jobId.toLowerCase() === patch.jobId.toLowerCase());
+    if (i >= 0) jobs[i] = { ...jobs[i], ...patch };
+    else jobs.push(patch);
+  }
+  jobs.sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
+  write(jobs);
+}
+
+// ───────────────────────── wallet task history ─────────────────────────
+// The wallet signs a gas-free read token once; it lets this app read that wallet's jobs for 7 days.
+
+export const HISTORY_PURPOSE = "Read my JellySwarm task history";
+export const HISTORY_TYPES = {
+  HistoryAccess: [
+    { name: "wallet", type: "address" },
+    { name: "purpose", type: "string" },
+    { name: "deadline", type: "uint256" },
+  ],
+};
+export const historyDomain = (chainId) => ({ name: "JellySwarmHistory", version: "1", chainId });
+const AUTH_KEY = "jellyswarm-history-auth";
+
+function readAuth() {
+  try {
+    const v = JSON.parse(localStorage.getItem(AUTH_KEY) || "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The saved read token for this wallet, if it is still valid for at least a minute. */
+export function historyAuth(address) {
+  const auth = address && readAuth()[address.toLowerCase()];
+  return auth && auth.deadline > Date.now() / 1000 + 60 ? auth : null;
+}
+
+export function saveHistoryAuth(address, auth) {
+  const all = readAuth();
+  if (auth) all[address.toLowerCase()] = auth;
+  else delete all[address.toLowerCase()];
+  try {
+    localStorage.setItem(AUTH_KEY, JSON.stringify(all));
+  } catch {}
+}
+
+/** One page of a wallet's history from the API, shaped like the local job list. */
+export async function fetchHistory(address, auth, { q = "", before = null } = {}) {
+  const res = await api("/jobs/history", {
+    method: "POST",
+    body: { wallet: address, deadline: auth.deadline, signature: auth.signature, q, before, limit: 50 },
+  });
+  if (!res.ok) throw new ApiError(res.status, res.data);
+  const jobs = (res.data.jobs || []).map((j) => ({
+    jobId: j.id,
+    task: String(j.task || "").slice(0, 280),
+    agentCount: j.agentCount,
+    amount: j.amountBaseUnits,
+    status: j.status,
+    format: j.format === "table" ? "table" : undefined,
+    answerPreview: j.answerPreview || undefined,
+    clientAddress: address.toLowerCase(),
+    createdAt: Date.parse(j.createdAt) || undefined,
+  }));
+  return { jobs, nextCursor: res.data.nextCursor || null };
 }
 
 addEventListener("storage", (e) => {

@@ -9,6 +9,8 @@ describe("allowlist", () => {
     expect(isAllowed("POST", `/jobs/${JOB}/payment`)).toBe(true);
     expect(isAllowed("GET", `/jobs/${JOB}`)).toBe(true);
     expect(isAllowed("GET", `/jobs/${JOB}/agents`)).toBe(true);
+    expect(isAllowed("POST", "/jobs/history")).toBe(true);
+    expect(isAllowed("GET", "/jobs/history")).toBe(false);
   });
 
   test("never exposes settlement, health or other methods", () => {

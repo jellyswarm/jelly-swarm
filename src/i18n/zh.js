@@ -501,7 +501,7 @@ const text = {
   Wallet: "钱包",
   Learn: "了解",
   "Describe the task and size your swarm.": "描述任务并确定智能体群规模。",
-  "Everything you've run from this browser.": "你在此浏览器中运行过的全部任务。",
+  "Everything you've run, from this browser and your wallet.": "你运行过的全部任务，来自此浏览器和你的钱包。",
   "Your job": "你的任务",
   "Live progress, payment and the answer.": "实时进度、付款和答案。",
   "Your Elysium wallet for paying jobs.": "用于支付任务的 Elysium 钱包。",
@@ -585,6 +585,32 @@ const text = {
   "No jobs yet": "还没有任务",
   "Your quotes and jobs from this browser will show up here.": "你在此浏览器中的报价和任务会显示在这里。",
   "Jobs are remembered in this browser. Keep a job's ID to open it anywhere.": "任务记录保存在此浏览器中。保留任务 ID 即可在任何地方打开。",
+
+  // ── App: task history
+  "Your task history is synced": "你的任务历史已同步",
+  "Your full task history, on any device": "完整的任务历史，任何设备都能看",
+  "Sign once with your wallet to load every job it has paid for. It's a free signature, not a transaction, and it only lets this app read your jobs for 7 days.":
+    "用钱包签名一次，即可加载它付过款的全部任务。这是免费签名，不是交易，只允许本应用在 7 天内读取你的任务。",
+  "Loading your history…": "正在加载你的历史…",
+  Refresh: "刷新",
+  "Load my history": "加载我的历史",
+  "Search your jobs": "搜索你的任务",
+  "Search tasks and answers": "搜索任务和答案",
+  "No jobs match your search": "没有符合搜索的任务",
+  "Try other words.": "换个关键词试试。",
+  "Try other words, or load your history to search every job your wallet has run.": "换个关键词试试，或加载你的历史，搜索钱包运行过的全部任务。",
+  "Jobs from your wallet and this browser, newest first.": "来自你的钱包和此浏览器的任务，最新的在前。",
+  "Jobs are remembered in this browser. Load your history to see every job your wallet has paid for.": "任务记录保存在此浏览器中。加载你的历史，即可查看钱包付过款的全部任务。",
+  "Each assigned item must be between 1 and 2,000 characters.": "每个分配的项目需要 1 到 2,000 个字符。",
+  "items ·": "个项目 ·",
+  characters: "个字符",
+  "Your wallet has no jobs yet.": "你的钱包还没有任务。",
+  "You declined the signature. Nothing was shared.": "你拒绝了签名，没有共享任何内容。",
+  "Your wallet couldn't sign. Please try again.": "你的钱包无法签名。请重试。",
+  "Couldn't load your history.": "无法加载你的历史。",
+  "Your history sign-in didn't check out. Sign again to load your history.": "历史登录验证未通过。请重新签名以加载历史。",
+  "Your history sign-in expired. Sign again to load your history.": "历史登录已过期。请重新签名以加载历史。",
+  "Too many requests. Please wait a minute and try again.": "请求过多。请稍等一分钟再试。",
 
   // ── App: new job
   "Add at least one row, one per line.": "请至少添加一行，每行一个。",
@@ -760,6 +786,8 @@ const text = {
 
 // Text with numbers or names in it. Each entry is [pattern, replacement]; a function receives the match.
 const patterns = [
+  [/^(\d+) jobs from your wallet$/, "来自你钱包的 $1 个任务"],
+  [/^Loaded (\d+) jobs from your wallet\.$/, "已从你的钱包加载 $1 个任务。"],
   [/^(.+) — JellySwarm$/, (m, t) => `${t(m[1])} — JellySwarm`],
   [/^(\d+) of (\d+)$/, "$1 / $2"],
   [/^(\d[\d,]*) agents ·$/, "$1 个智能体 ·"],
@@ -802,6 +830,10 @@ const ignore = [
   "elysium.kinetiq.xyz",
   '"DM Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
   "· {} USDC",
+  "{} jobs from your wallet",
+  "Elysium Arbitrum Optimism", // placeholder example, names stay as they are
+  "Read my JellySwarm task history", // part of the signed message, so it must stay exactly as is
+  "Loaded {} jobs from your wallet.",
   "· {} cell{} unknown",
   "Your refund{} has been approved and is being sent to your wallet.",
   "of {}%",

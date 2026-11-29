@@ -414,6 +414,9 @@ export default function Job() {
             “{clip(saved.task || job.task, 220)}”
           </p>
         )}
+        {Array.isArray(job.items) && job.items.length > 0 && (
+          <p className="fine"><span>One agent per item</span> · {job.items.length} <span>assignments</span></p>
+        )}
         {job.status === "payment_pending" && (
           <PaymentBox job={job} saved={saved} paying={paying} checking={checking} onPay={pay} onVerify={verify} />
         )}
@@ -516,7 +519,7 @@ function PaymentBox({ job, saved, paying, checking, onPay, onVerify }) {
 }
 
 function RunningBox({ job, n, agents }) {
-  const byNumber = new Map(agents.map((a) => [Number(a.agentNumber), a.status]));
+  const byNumber = new Map(agents.map((a) => [Number(a.agentNumber), a]));
   const done = agents.filter((a) => a.status === "completed").length;
   const failed = agents.filter((a) => a.status === "failed").length;
   const allDone = n > 0 && done + failed >= n;
@@ -541,10 +544,19 @@ function RunningBox({ job, n, agents }) {
         </div>
         <div className="agent-tiles">
           {Array.from({ length: n }, (_, k) => {
-            const s = byNumber.get(k + 1) || "pending";
-            return <i className="tile" key={k} data-s={s} title={`Agent ${k + 1}: ${s}`} />;
+            const agent = byNumber.get(k + 1);
+            const s = agent?.status || "pending";
+            const assignment = agent?.assignedItem ? ` · ${agent.assignedItem}` : "";
+            return <i className="tile" key={k} data-s={s} title={`Agent ${k + 1}: ${s}${assignment}`} />;
           })}
         </div>
+        {agents.some((agent) => agent.assignedItem) && (
+          <div className="running-assignments" aria-label="Agent item assignments">
+            {agents.filter((agent) => agent.assignedItem).map((agent) => (
+              <p key={agent.agentNumber}><b>Agent {agent.agentNumber}:</b> <span translate="no">{agent.assignedItem}</span></p>
+            ))}
+          </div>
+        )}
       </div>
       <dl className="kv" style={{ marginTop: 18 }}>
         <div>
@@ -561,6 +573,7 @@ function RunningBox({ job, n, agents }) {
 function ResultBox({ job, onCopy }) {
   const r = job.result || {};
   const findings = Array.isArray(r.agentFindings) ? r.agentFindings : [];
+  const assignedItems = Array.isArray(r.items) ? r.items : [];
   const t = r.table && Array.isArray(r.table.columns) && Array.isArray(r.table.rows) ? r.table : null;
   const head = t ? [tr("Item"), ...t.columns] : [];
   const rows = t ? t.rows.map((row) => [row.item, ...(row.cells || [])]) : [];
@@ -611,6 +624,7 @@ function ResultBox({ job, onCopy }) {
             <details key={i}>
               <summary>
                 Agent {i + 1}
+                {assignedItems[i] && <span className="finding-assignment" title={assignedItems[i]} translate="no">· {assignedItems[i]}</span>}
                 <span>{String(f || "").length.toLocaleString()} chars</span>
               </summary>
               <p translate="no">{f || tr("No output.")}</p>

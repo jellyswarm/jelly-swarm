@@ -121,7 +121,7 @@ adminRouter.get("/jobs/:id", async (req, res) => {
   if (!jobIdPattern.test(req.params.id)) return adminError(res, 400, "invalid_job_id");
   const [jobResult, agents, payouts] = await Promise.all([
     pool.query(
-      `SELECT id, client_address AS "clientAddress", task, agent_count AS "agentCount",
+      `SELECT id, client_address AS "clientAddress", task, work_items AS items, output_format AS "outputFormat", agent_count AS "agentCount",
               amount_base_units AS "amountBaseUnits", status, payment_tx_hash AS "paymentTransactionHash",
               result, error_code AS "errorCode", successful_agent_count AS "successfulAgentCount",
               automatic_refund_base_units AS "automaticRefundBaseUnits",
@@ -132,7 +132,7 @@ adminRouter.get("/jobs/:id", async (req, res) => {
       [id.toLowerCase()],
     ),
     pool.query(
-      `SELECT agent_number AS "agentNumber", status, output, error_code AS "errorCode", attempt_count AS "attemptCount",
+      `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", status, output, error_code AS "errorCode", attempt_count AS "attemptCount",
               created_at AS "createdAt", updated_at AS "updatedAt"
        FROM swarm_job_agents WHERE job_id = $1 ORDER BY agent_number`,
       [id.toLowerCase()],

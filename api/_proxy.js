@@ -35,6 +35,7 @@ export function isAllowed(method, path) {
   if (method === "POST" && path === "/jobs/history") return true;
   if (method === "POST" && JOB_PAYMENT.test(path)) return true;
   if (method === "GET" && JOB_READ.test(path)) return true;
+  if (method === "GET" && path === "/stats") return true;
   return false;
 }
 

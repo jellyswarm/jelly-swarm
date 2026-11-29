@@ -2,6 +2,7 @@ import express from "express";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { healthRouter } from "./routes/health";
 import { jobsRouter } from "./routes/jobs";
+import { statsRouter } from "./routes/stats";
 import { adminRouter } from "./routes/admin";
 import { consumeRateLimit } from "./services/rate-limit";
 
@@ -74,6 +75,7 @@ app.use(async (req, res, next) => {
 });
 
 app.use("/jobs", jobsRouter);
+app.use("/stats", statsRouter);
 app.use("/admin", adminRouter);
 app.use((_req, res) => res.status(404).json({ error: "not_found" }));
 app.use((error: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {

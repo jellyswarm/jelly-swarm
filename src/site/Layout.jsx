@@ -44,6 +44,7 @@ const NAV = [
   ["/roadmap", "Roadmap"],
   ["/whitepaper", "Whitepaper"],
   ["/proof", "Proof"],
+  ["/stats", "Stats"],
 ];
 
 export function SiteHeader() {
@@ -118,6 +119,8 @@ export function SiteFooter({ word = true }) {
           <Link to="/roadmap">Roadmap</Link>
           <Link to="/whitepaper">Whitepaper</Link>
           <Link to="/proof">Public proof</Link>
+          <Link to="/stats">Stats</Link>
+          <Link to="/sdk">SDK</Link>
           <Link to="/app">Launch app</Link>
         </nav>
       </div>
@@ -204,7 +207,7 @@ export function PaperHero({ eyebrow, title, lede, aside, jelly }) {
 }
 
 /** "Start a job" band with the planet horizon, used at the end of most pages. */
-export function CtaBand({ eyebrow = "Ready?", title, lede = "From 0.30 USDC, paid on Elysium.", children, crew }) {
+export function CtaBand({ eyebrow = "Ready?", title, lede = "From 0.30 USDC, paid on Elysium.", children, crew, planet = true }) {
   return (
     <section className="cta">
       <span className="eyebrow">{eyebrow}</span>
@@ -223,7 +226,7 @@ export function CtaBand({ eyebrow = "Ready?", title, lede = "From 0.30 USDC, pai
           ]
         }
       />
-      <Planet />
+      {planet && <Planet />}
     </section>
   );
 }

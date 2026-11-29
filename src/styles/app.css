@@ -905,7 +905,8 @@
 textarea,
 .stepper input,
 .lookup input,
-.table-setup input {
+.table-setup input,
+.caps-fields input {
   width: 100%;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -927,10 +928,20 @@ textarea {
 textarea:focus,
 .stepper input:focus,
 .lookup input:focus,
-.table-setup input:focus {
+.table-setup input:focus,
+.caps-fields input:focus {
   outline: none;
   border-color: var(--mint);
   box-shadow: 0 0 0 3px rgb(110 243 207 / 0.15);
+}
+
+.caps-fields {
+  gap: 18px;
+}
+
+.caps-fields input {
+  min-height: 46px;
+  padding: 0 16px;
 }
 
 textarea[aria-invalid="true"] {

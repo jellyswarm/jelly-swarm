@@ -57,7 +57,8 @@ export function setLang(next) {
 const ATTRS = ["placeholder", "aria-label", "title", "alt"];
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CODE", "PRE", "SVG", "NOSCRIPT"]);
 // The nearest translate="…" wins, so translate="yes" can reopen a part of a translate="no" block.
-const optedOut = (el) => el.closest?.("[translate]")?.getAttribute("translate") === "no" || Boolean(el.closest?.("[data-rk]"));
+// (RainbowKit wraps the whole app, so its own modal is translated by its locale setting instead.)
+const optedOut = (el) => el.closest?.("[translate]")?.getAttribute("translate") === "no";
 const skipped = (el) => !el || SKIP_TAGS.has(el.tagName) || optedOut(el);
 
 function translateText(node) {

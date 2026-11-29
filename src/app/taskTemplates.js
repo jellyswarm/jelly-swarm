@@ -1,0 +1,43 @@
+export const TASK_TEMPLATES = [
+  {
+    id: "token-research",
+    title: "Token research",
+    description: "Review a token or project, its utility, traction, and risks.",
+    format: "answer",
+    agents: 5,
+    task: "Research [token name, ticker, or contract address]. Explain what the project does, the token's utility, evidence of adoption, important risks, and what could change the outlook. Separate confirmed facts from uncertain claims, and cite sources where available.",
+  },
+  {
+    id: "compare-options",
+    title: "Compare options",
+    description: "Give each option to its own agent, then bring the findings together.",
+    format: "items",
+    task: "Compare each option for [goal or use case]. Use the same criteria for each, explain the trade-offs, and recommend the best fit for the stated goal.",
+    workItems: ["Option A", "Option B"],
+  },
+  {
+    id: "fact-check",
+    title: "Fact-check a claim",
+    description: "Look for supporting and contradicting evidence, then explain the verdict.",
+    format: "answer",
+    agents: 5,
+    task: "Fact-check this claim: [paste claim here]. Find credible evidence for and against it. Label it true, false, misleading, or unverified; explain caveats and cite sources where available.",
+  },
+  {
+    id: "topic-research",
+    title: "Research a topic",
+    description: "Get independent perspectives and a concise synthesis on a question.",
+    format: "answer",
+    agents: 12,
+    task: "Research [topic or question]. Explain the key facts, major perspectives, important uncertainties, and practical takeaways. Cite sources where available and distinguish evidence from inference.",
+  },
+  {
+    id: "comparison-table",
+    title: "Build a comparison table",
+    description: "Compare a short list of products, protocols, or approaches side by side.",
+    format: "table",
+    task: "Compare the listed options using the requested columns. Keep entries concise, use comparable evidence, and mark unsupported details as unknown.",
+    tableItems: ["Option A", "Option B", "Option C"],
+    columns: ["What it does", "Strengths", "Risks"],
+  },
+];

@@ -6,6 +6,7 @@ import { useToast } from "../Toasts.jsx";
 import { useEnsureWallet } from "../WalletGate.jsx";
 import { BusyButton } from "./parts.jsx";
 import { t } from "../../i18n.js";
+import { TASK_TEMPLATES } from "../taskTemplates.js";
 
 const DRAFT_KEY = "jelly-task";
 const PRESETS = [5, 12, 50, 120, 247];
@@ -94,6 +95,15 @@ export default function NewJob() {
   const bad = task.length > 0 && (len < 3 || task.length > 12000);
   const setAgents = (n) => setCountText(String(clamp(n)));
 
+  function applyTemplate(template) {
+    setTask(template.task);
+    setFormat(template.format);
+    setAgents(template.agents || (template.format === "items" ? template.workItems.length : 5));
+    if (template.workItems) setWorkItemsText(template.workItems.join("\n"));
+    if (template.tableItems) setItemsText(template.tableItems.join("\n"));
+    if (template.columns) setColumnsText(template.columns.join(", "));
+  }
+
   async function submit(e) {
     e.preventDefault();
     const text = task.trim();
@@ -172,6 +182,32 @@ export default function NewJob() {
               </button>
             ))}
           </div>
+
+          {!task.trim() && (
+            <section className="task-templates" aria-labelledby="task-templates-title">
+              <div className="task-templates-heading">
+                <div>
+                  <span className="template-kicker">{t("START WITH A TEMPLATE")}</span>
+                  <h2 id="task-templates-title">{t("Pick a starting point")}</h2>
+                </div>
+                <p>{t("Choose a template to fill the form. Replace bracketed text and sample options before getting a quote.")}</p>
+              </div>
+              <div className="task-template-grid">
+                {TASK_TEMPLATES.map((template) => (
+                  <article className="task-template-card" key={template.id}>
+                    <span className="task-template-mode">
+                      {t(template.format === "items" ? "One per item" : template.format === "table" ? "Table" : "Written answer")}
+                    </span>
+                    <h3>{t(template.title)}</h3>
+                    <p>{t(template.description)}</p>
+                    <button type="button" onClick={() => applyTemplate(template)}>
+                      {t("Use template")} <span aria-hidden="true">→</span>
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
 
           <label className="field-label" htmlFor="task">
             {isTable ? "What should the agents look up?" : isItems ? "Shared instructions" : "Your task"}

@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# One run per branch at a time: a newer push cancels an older run, so an older commit can never
+# finish last and overwrite the :latest image that Render deploys.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     if: github.repository == 'jellyswarm/jelly-swarm'

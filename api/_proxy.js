@@ -36,6 +36,7 @@ export function isAllowed(method, path) {
   if (method === "POST" && JOB_PAYMENT.test(path)) return true;
   if (method === "GET" && JOB_READ.test(path)) return true;
   if (method === "GET" && path === "/stats") return true;
+  if (method === "GET" && path === "/.well-known/x402") return true;
   return false;
 }
 

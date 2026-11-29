@@ -26,7 +26,7 @@ const pages = [
 ];
 
 pages.push({
-  file: "docs.html", title: "API docs — JellySwarm", description: "JellySwarm API reference: create a job, pay in USDC on Elysium, read the answer, list a wallet's history.", heading: "Every endpoint, in one place.", body: "Base URL https://www.jellyswarm.app/api. POST /jobs creates a job and returns a USDC quote. POST /jobs/:id/payment submits the paid transaction and a signed claim. GET /jobs/:id returns the status and answer. GET /jobs/:id/agents shows each agent. POST /jobs/history lists a wallet's jobs with a signed read token. GET /stats returns public totals. Discovery manifest: https://api.jellyswarm.app/.well-known/x402.", link: ["/sdk", "SDK snippets"],
+  file: "docs.html", title: "API docs — JellySwarm", description: "JellySwarm API reference: create a job, pay in USDC on Elysium, read the answer, list a wallet's history.", heading: "Every endpoint, in one place.", body: "Base URL https://www.jellyswarm.app/api. POST /jobs creates a job and returns a USDC quote. POST /jobs/:id/payment submits the paid transaction and a signed claim. GET /jobs/:id returns the status and answer. GET /jobs/:id/agents shows each agent. POST /jobs/history lists a wallet's jobs with a signed read token. GET /stats returns public totals. Discovery manifest: https://www.jellyswarm.app/.well-known/x402.", link: ["/sdk", "SDK snippets"],
 });
 
 const output = "dist";

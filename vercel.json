@@ -6,11 +6,15 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/.well-known/x402",
+      "destination": "/api/proxy?__path=.well-known/x402"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/proxy?__path=:path*"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|\\.well-known/x402).*)",
       "destination": "/"
     }
   ],

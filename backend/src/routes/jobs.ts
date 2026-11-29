@@ -6,6 +6,7 @@ import { assertPaymentReadiness, getChainClient, getChainConfig, getEscrowGasSta
 import { executeRefundPayout } from "../services/settlements";
 import { runJobAgents } from "../services/agents";
 import { parseTableSpec } from "../services/table-mode";
+import { JOB_REQUEST_SCHEMA, bazaarExtension, serviceResource } from "../services/discovery";
 import { parseResponseLanguage } from "../services/response-language";
 import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest } from "../services/history";
 
@@ -147,6 +148,7 @@ jobsRouter.post("/", async (req, res) => {
   const chain = readiness.chain;
   const requirements = {
     x402Version: 1,
+    resource: serviceResource(),
     accepts: [{
       scheme: "exact-transfer",
       network: `eip155:${chain.id}`,
@@ -170,30 +172,7 @@ jobsRouter.post("/", async (req, res) => {
           assetDecimals: 6,
           formula: "amount = pricePerAgentBaseUnits * agentCount",
         },
-        requestSchema: {
-          type: "object",
-          required: ["task", "agentCount", "clientAddress"],
-          properties: {
-            task: { type: "string", minLength: 3, maxLength: 12_000, description: "The question or job for the swarm." },
-            agentCount: { type: "integer", minimum: 1, maximum: 247 },
-            clientAddress: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "The wallet that will sign the payment." },
-            paymentMode: { type: "string", enum: ["x402", "direct"], default: "x402" },
-            responseLanguage: { type: "string", enum: ["en", "zh-CN"], default: "en" },
-            items: {
-              type: "array",
-              items: { type: "string", maxLength: 2_000 },
-              description: "Optional: exactly agentCount rows, one agent per row instead of independent duplicates.",
-            },
-            table: {
-              type: "object",
-              description: "Optional: ask for a table instead of a written answer.",
-              properties: {
-                items: { type: "array", items: { type: "string" }, maxItems: 40 },
-                columns: { type: "array", items: { type: "string" }, maxItems: 8 },
-              },
-            },
-          },
-        },
+        requestSchema: JOB_REQUEST_SCHEMA,
         example: {
           request: {
             task: "Compare the three most-used bridges to Elysium and recommend one.",
@@ -201,10 +180,11 @@ jobsRouter.post("/", async (req, res) => {
             clientAddress: "0x2241D50BfE090BEb20a2521bdaf351C42446D73c",
             paymentMode: "x402",
           },
-          endpoint: "POST https://www.jellyswarm.app/api/jobs",
+          endpoint: `POST ${serviceResource().url}`,
         },
       },
     }],
+    extensions: { bazaar: bazaarExtension() },
   };
   const response = {
     jobId: `0x${jobId}`,

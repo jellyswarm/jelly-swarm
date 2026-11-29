@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { getChainConfig, getPaymentConfig } from "../services/chain";
+import { JOB_REQUEST_SCHEMA, SERVICE_DESCRIPTION, bazaarExtension, publicAppUrl, serviceResource } from "../services/discovery";
 
 export const x402ManifestRouter = Router();
 
@@ -13,14 +14,17 @@ x402ManifestRouter.get("/", (_req, res) => {
     return res.status(503).json({ error: "payment_config_missing" });
   }
   const chain = getChainConfig();
+  const base = publicAppUrl();
+  res.setHeader("cache-control", "public, max-age=300");
   res.json({
     x402Version: 1,
     name: "JellySwarm",
-    description: "Give one task to up to 247 independent AI agents; a synthesis step returns one answer.",
+    description: SERVICE_DESCRIPTION,
     resources: [
       {
-        resource: "/api/jobs",
+        resource: serviceResource().url,
         method: "POST",
+        metadata: serviceResource(),
         scheme: "exact-transfer",
         network: `eip155:${chain.id}`,
         asset: payment.usdc,
@@ -33,18 +37,17 @@ x402ManifestRouter.get("/", (_req, res) => {
           maxAgents: 247,
           formula: "amount = pricePerAgentBaseUnits * agentCount",
         },
-        requestSchema: {
-          type: "object",
-          required: ["task", "agentCount", "clientAddress"],
-          properties: {
-            task: { type: "string", minLength: 3, maxLength: 12_000 },
-            agentCount: { type: "integer", minimum: 1, maximum: 247 },
-            clientAddress: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
-            paymentMode: { type: "string", enum: ["x402", "direct"], default: "x402" },
-          },
-        },
+        requestSchema: JOB_REQUEST_SCHEMA,
+        extensions: { bazaar: bazaarExtension() },
+        flow: [
+          `POST ${base}/api/jobs returns 402 with the exact amount, payTo and an EIP-712 PaymentClaim to sign.`,
+          "Send that USDC amount to payTo on Elysium (gas in HYPE).",
+          `POST ${base}/api/jobs/{jobId}/payment with { transactionHash, signature, deadline }.`,
+          `GET ${base}/api/jobs/{jobId} until status is payout_pending, settled or failed; the answer is result.answer.`,
+        ],
       },
     ],
-    docs: "https://www.jellyswarm.app/sdk",
+    docs: `${base}/docs`,
+    sdk: `${base}/sdk`,
   });
 });

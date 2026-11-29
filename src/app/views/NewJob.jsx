@@ -205,7 +205,7 @@ export default function NewJob() {
                 <span className={workItems.length > 0 && workItemsError ? "bad" : ""}>
                   {workItems.length > 0 && workItemsError ? workItemsError : `Up to ${MAX_WORK_ITEMS} items, 2,000 characters each.`}
                 </span>
-                <span>{workItems.length} items · {workItemsText.length.toLocaleString()} characters</span>
+                <span>{`${workItems.length} items · ${workItemsText.length.toLocaleString()} characters`}</span>
               </div>
               <p className="field-note">The agent count follows your list. Each agent sees the shared instructions and its own item.</p>
             </div>

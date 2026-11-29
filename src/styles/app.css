@@ -1615,6 +1615,38 @@ textarea[aria-invalid="true"] {
   color: var(--text);
 }
 
+.confidence-badge {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.confidence-high {
+  border-color: rgb(72 215 173 / 0.3);
+  color: var(--mint);
+}
+
+.confidence-medium {
+  border-color: rgb(240 190 87 / 0.32);
+  color: #f0c76a;
+}
+
+.confidence-low {
+  border-color: rgb(255 115 115 / 0.48);
+  background: rgb(120 32 38 / 0.22);
+  color: #ff9b9b;
+}
+
 .findings details p {
   margin: 0;
   padding: 0 16px 16px;

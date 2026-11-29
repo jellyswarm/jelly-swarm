@@ -132,7 +132,7 @@ adminRouter.get("/jobs/:id", async (req, res) => {
       [id.toLowerCase()],
     ),
     pool.query(
-      `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", status, output, error_code AS "errorCode", attempt_count AS "attemptCount",
+      `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", status, output, confidence, error_code AS "errorCode", attempt_count AS "attemptCount",
               created_at AS "createdAt", updated_at AS "updatedAt"
        FROM swarm_job_agents WHERE job_id = $1 ORDER BY agent_number`,
       [id.toLowerCase()],

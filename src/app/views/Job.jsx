@@ -553,7 +553,10 @@ function RunningBox({ job, n, agents }) {
         {agents.some((agent) => agent.assignedItem) && (
           <div className="running-assignments" aria-label="Agent item assignments">
             {agents.filter((agent) => agent.assignedItem).map((agent) => (
-              <p key={agent.agentNumber}><b>Agent {agent.agentNumber}:</b> <span translate="no">{agent.assignedItem}</span></p>
+              <p key={agent.agentNumber}>
+                <b>Agent {agent.agentNumber}:</b> <span translate="no">{agent.assignedItem}</span>
+                {agent.confidence && <ConfidenceBadge confidence={agent.confidence} />}
+              </p>
             ))}
           </div>
         )}
@@ -573,6 +576,7 @@ function RunningBox({ job, n, agents }) {
 function ResultBox({ job, onCopy }) {
   const r = job.result || {};
   const findings = Array.isArray(r.agentFindings) ? r.agentFindings : [];
+  const confidences = Array.isArray(r.agentConfidences) ? r.agentConfidences : [];
   const assignedItems = Array.isArray(r.items) ? r.items : [];
   const t = r.table && Array.isArray(r.table.columns) && Array.isArray(r.table.rows) ? r.table : null;
   const head = t ? [tr("Item"), ...t.columns] : [];
@@ -620,11 +624,13 @@ function ResultBox({ job, onCopy }) {
       {findings.length > 0 && (
         <div className="findings">
           <h3>What each agent found</h3>
+          <p className="field-note">Confidence is model-estimated; review low-confidence findings.</p>
           {findings.map((f, i) => (
             <details key={i}>
               <summary>
                 Agent {i + 1}
                 {assignedItems[i] && <span className="finding-assignment" title={assignedItems[i]} translate="no">· {assignedItems[i]}</span>}
+                {confidences[i] && <ConfidenceBadge confidence={confidences[i]} />}
                 <span>{String(f || "").length.toLocaleString()} chars</span>
               </summary>
               <p translate="no">{f || tr("No output.")}</p>
@@ -650,6 +656,16 @@ function ResultBox({ job, onCopy }) {
       </dl>
     </>
   );
+}
+
+function ConfidenceBadge({ confidence }) {
+  if (!["high", "medium", "low"].includes(confidence)) return null;
+  const label = {
+    high: tr("High confidence"),
+    medium: tr("Medium confidence"),
+    low: tr("Low confidence · review"),
+  }[confidence];
+  return <span className={`confidence-badge confidence-${confidence}`} aria-label={label}>{label}</span>;
 }
 
 function FailedBox({ job, id }) {

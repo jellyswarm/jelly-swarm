@@ -39,7 +39,7 @@ export function agentTablePrompt(spec: TableSpec): string {
     "This job is in table mode. Fill in the table below for the user's task.",
     `Rows (keep this order): ${JSON.stringify(spec.items)}`,
     `Columns: ${JSON.stringify(spec.columns)}`,
-    `Reply with a Markdown table whose first column is "Item" followed by those columns, one row per item.`,
+    `Put a Markdown table whose first column is "Item" followed by those columns, one row per item, in the finding field of the required confidence JSON response.`,
     `Keep each cell short. Write "unknown" when you are not confident. After the table, add at most three short notes on uncertainty.`,
   ].join("\n");
 }

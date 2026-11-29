@@ -342,7 +342,7 @@ jobsRouter.get("/:id/agents", async (req, res) => {
   const id = req.params.id.replace(/^0x/, "");
   if (!/^[\da-f]{64}$/i.test(id)) return res.status(400).json({ error: "invalid_job_id" });
   const result = await pool.query(
-    `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", status, output, error_code AS "errorCode",
+    `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", status, output, confidence, error_code AS "errorCode",
             created_at AS "createdAt", updated_at AS "updatedAt"
      FROM swarm_job_agents WHERE job_id = $1 ORDER BY agent_number`,
     [id.toLowerCase()],

@@ -434,6 +434,20 @@ jobsRouter.get("/:id/agents", async (req, res) => {
   return res.json({ agents: result.rows });
 });
 
+jobsRouter.get("/:id/timeline", async (req, res) => {
+  const id = req.params.id.replace(/^0x/, "");
+  if (!/^[\da-f]{64}$/i.test(id)) return res.status(400).json({ error: "invalid_job_id" });
+  const job = await pool.query("SELECT 1 FROM swarm_jobs WHERE id = $1", [id.toLowerCase()]);
+  if (!job.rows[0]) return res.status(404).json({ error: "job_not_found" });
+  const result = await pool.query(
+    `SELECT id, agent_number AS "agentNumber", event_type AS type, attempt_count AS attempt,
+            detail, created_at AS "createdAt"
+     FROM swarm_agent_events WHERE job_id = $1 ORDER BY created_at, id LIMIT 2000`,
+    [id.toLowerCase()],
+  );
+  return res.json({ events: result.rows, available: result.rows.length > 0 });
+});
+
 jobsRouter.get("/:id/followups", async (req, res) => {
   const id = req.params.id.replace(/^0x/, "");
   if (!/^[\da-f]{64}$/i.test(id)) return res.status(400).json({ error: "invalid_job_id" });

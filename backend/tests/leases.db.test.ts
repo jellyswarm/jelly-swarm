@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import request from "supertest";
+import { app } from "../src/app";
 import { pool } from "../src/db";
 import { migrate } from "../src/db/migrate";
 import { claimJob } from "../src/services/agents";
@@ -37,6 +39,36 @@ dbDescribe("PostgreSQL safety integration", () => {
     );
     expect(["worker-a", "worker-b"]).toContain(stored.rows[0]?.lease_owner);
     expect(stored.rows[0]?.lease_attempts).toBe(1);
+  });
+
+  test("run timeline returns agent events in chronological order", async () => {
+    const id = randomBytes(32).toString("hex");
+    jobIds.push(id);
+    await pool.query(
+      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status)
+       VALUES ($1, $2, $3, 1, 300000, 'running')`,
+      [id, "0xB64e1dB47748784E9D3fE125aa09D4Edb6163653", "integration timeline test"],
+    );
+    await pool.query("INSERT INTO swarm_job_agents (job_id, agent_number, status) VALUES ($1, 1, 'running')", [id]);
+    await pool.query(
+      `INSERT INTO swarm_agent_events (job_id, agent_number, event_type, attempt_count, created_at)
+       VALUES ($1, 1, 'started', 1, '2026-01-01T00:00:02Z'),
+              ($1, 1, 'queued', 0, '2026-01-01T00:00:01Z')`,
+      [id],
+    );
+
+    const oldKey = process.env.MASTER_API_KEY;
+    process.env.MASTER_API_KEY = "timeline-test-key";
+    try {
+      const response = await request(app).get(`/jobs/${id}/timeline`).set("x-api-key", "timeline-test-key");
+      expect(response.status).toBe(200);
+      expect(response.body.available).toBe(true);
+      expect(response.body.events.map((event: { type: string }) => event.type)).toEqual(["queued", "started"]);
+      expect(response.body.events[1]).toMatchObject({ agentNumber: 1, attempt: 1, type: "started" });
+    } finally {
+      if (oldKey === undefined) delete process.env.MASTER_API_KEY;
+      else process.env.MASTER_API_KEY = oldKey;
+    }
   });
 
   test("rate limits count requests atomically for one visitor bucket", async () => {

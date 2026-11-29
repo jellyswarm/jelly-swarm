@@ -149,9 +149,14 @@ async function runAgentWithRetries(job: ClaimedJob, workerId: string, agentNumbe
   const maxAttempts = 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const started = await pool.query(
-      `UPDATE swarm_job_agents a SET status = 'running', attempt_count = attempt_count + 1, updated_at = now()
-       WHERE a.job_id = $1 AND a.agent_number = $2 AND a.status <> 'completed'
-         AND EXISTS (SELECT 1 FROM swarm_jobs j WHERE j.id = a.job_id AND j.lease_owner = $3)`,
+      `WITH updated AS (
+         UPDATE swarm_job_agents a SET status = 'running', attempt_count = attempt_count + 1, updated_at = now()
+         WHERE a.job_id = $1 AND a.agent_number = $2 AND a.status <> 'completed'
+           AND EXISTS (SELECT 1 FROM swarm_jobs j WHERE j.id = a.job_id AND j.lease_owner = $3)
+         RETURNING a.job_id, a.agent_number, a.attempt_count
+       )
+       INSERT INTO swarm_agent_events (job_id, agent_number, event_type, attempt_count)
+       SELECT job_id, agent_number, 'started', attempt_count FROM updated`,
       [job.id, agentNumber, workerId],
     );
     if (!started.rowCount) return null;
@@ -160,9 +165,14 @@ async function runAgentWithRetries(job: ClaimedJob, workerId: string, agentNumbe
       const assignedItem = job.work_items?.[agentNumber - 1] ?? null;
       const finding = await runAgent(job.task, agentNumber, job.agent_count, tableSpec(job.output_format), assignedItem, job.response_language);
       const saved = await pool.query(
-        `UPDATE swarm_job_agents a SET status = 'completed', output = $3, confidence = $4, error_code = NULL, updated_at = now()
-         WHERE a.job_id = $1 AND a.agent_number = $2
-           AND EXISTS (SELECT 1 FROM swarm_jobs j WHERE j.id = a.job_id AND j.lease_owner = $5)`,
+        `WITH updated AS (
+           UPDATE swarm_job_agents a SET status = 'completed', output = $3, confidence = $4, error_code = NULL, updated_at = now()
+           WHERE a.job_id = $1 AND a.agent_number = $2
+             AND EXISTS (SELECT 1 FROM swarm_jobs j WHERE j.id = a.job_id AND j.lease_owner = $5)
+           RETURNING a.job_id, a.agent_number, a.attempt_count
+         )
+         INSERT INTO swarm_agent_events (job_id, agent_number, event_type, attempt_count)
+         SELECT job_id, agent_number, 'completed', attempt_count FROM updated`,
         [job.id, agentNumber, finding.finding, finding.confidence, workerId],
       );
       return saved.rowCount ? finding : null;
@@ -172,13 +182,26 @@ async function runAgentWithRetries(job: ClaimedJob, workerId: string, agentNumbe
       const code = error instanceof Error ? error.message.slice(0, 100) : "agent_failed";
       if (!retryable || attempt === maxAttempts) {
         await pool.query(
-          `UPDATE swarm_job_agents a SET status = 'failed', error_code = $3, updated_at = now()
-           WHERE a.job_id = $1 AND a.agent_number = $2
-             AND EXISTS (SELECT 1 FROM swarm_jobs j WHERE j.id = a.job_id AND j.lease_owner = $4)`,
+          `WITH updated AS (
+             UPDATE swarm_job_agents a SET status = 'failed', error_code = $3, updated_at = now()
+             WHERE a.job_id = $1 AND a.agent_number = $2
+               AND EXISTS (SELECT 1 FROM swarm_jobs j WHERE j.id = a.job_id AND j.lease_owner = $4)
+             RETURNING a.job_id, a.agent_number, a.attempt_count
+           )
+           INSERT INTO swarm_agent_events (job_id, agent_number, event_type, attempt_count, detail)
+           SELECT job_id, agent_number, 'failed', attempt_count, $3 FROM updated`,
           [job.id, agentNumber, code, workerId],
         );
         return null;
       }
+      await pool.query(
+        `INSERT INTO swarm_agent_events (job_id, agent_number, event_type, attempt_count, detail)
+         SELECT a.job_id, a.agent_number, 'retrying', a.attempt_count, $3
+         FROM swarm_job_agents a
+         WHERE a.job_id = $1 AND a.agent_number = $2 AND a.status = 'running'
+           AND EXISTS (SELECT 1 FROM swarm_jobs j WHERE j.id = a.job_id AND j.lease_owner = $4)`,
+        [job.id, agentNumber, code, workerId],
+      );
       await sleep(Math.max(retryAfterMs, attempt * 750));
     }
   }
@@ -239,11 +262,16 @@ export async function runJobAgents(jobId: string): Promise<void> {
   if (!job) return;
 
   await pool.query(
-    `INSERT INTO swarm_job_agents (job_id, agent_number, status, assigned_item)
-     SELECT $1, n, 'queued', j.work_items ->> (n - 1)
-     FROM generate_series(1, $2::int) AS n
-     JOIN swarm_jobs j ON j.id = $1
-     ON CONFLICT (job_id, agent_number) DO NOTHING`,
+    `WITH inserted AS (
+       INSERT INTO swarm_job_agents (job_id, agent_number, status, assigned_item)
+       SELECT $1, n, 'queued', j.work_items ->> (n - 1)
+       FROM generate_series(1, $2::int) AS n
+       JOIN swarm_jobs j ON j.id = $1
+       ON CONFLICT (job_id, agent_number) DO NOTHING
+       RETURNING job_id, agent_number
+     )
+     INSERT INTO swarm_agent_events (job_id, agent_number, event_type, attempt_count)
+     SELECT job_id, agent_number, 'queued', 0 FROM inserted`,
     [job.id, job.agent_count],
   );
 

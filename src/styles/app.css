@@ -1231,6 +1231,97 @@ textarea[aria-invalid="true"] {
   background: var(--rose);
 }
 
+.run-replay {
+  margin-top: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgb(4 19 23 / 0.38);
+  overflow: hidden;
+}
+
+.run-replay summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  color: var(--text);
+  font-weight: 750;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.run-replay summary span {
+  color: var(--muted);
+  font: 12px/1.5 var(--mono);
+}
+
+.run-replay > .fine {
+  margin: 0;
+  padding: 0 18px 16px;
+}
+
+.run-replay-events {
+  display: grid;
+  gap: 0;
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: 0 18px 8px;
+  list-style: none;
+}
+
+.run-replay-events li {
+  display: grid;
+  grid-template-columns: minmax(76px, 0.35fr) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.run-replay-agent {
+  color: var(--muted);
+  font: 11px/1.5 var(--mono);
+}
+
+.run-replay-action {
+  color: var(--text);
+}
+
+.run-replay-action small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.run-replay-events time {
+  color: var(--faint);
+  font: 10px/1.5 var(--mono);
+  text-align: right;
+}
+
+.run-replay-events li[data-event="failed"] .run-replay-action,
+.run-replay-events li[data-event="retrying"] .run-replay-action {
+  color: var(--amber);
+}
+
+@media (max-width: 620px) {
+  .run-replay-events li {
+    grid-template-columns: 1fr auto;
+    gap: 3px 10px;
+  }
+
+  .run-replay-agent,
+  .run-replay-action {
+    grid-column: 1;
+  }
+
+  .run-replay-events time {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
 .pay-box {
   display: grid;
   gap: 14px;

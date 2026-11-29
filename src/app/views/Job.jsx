@@ -434,6 +434,7 @@ export default function Job() {
         {(job.status === "queued" || job.status === "running") && <RunningBox job={job} n={n} agents={agents} />}
         {(job.status === "payout_pending" || job.status === "settled") && <><ResultBox job={job} onCopy={copy} /><FollowUpBox job={job} jobId={id} /></>}
         {(job.status === "failed" || job.status === "settlement_pending" || job.status === "payout_failed") && <FailedBox job={job} id={id} />}
+        {["queued", "running", "completed", "payout_pending", "settlement_pending", "payout_failed", "settled", "failed"].includes(job.status) && <RunReplay jobId={id} live={["queued", "running"].includes(job.status)} />}
       </>
     );
   }
@@ -677,6 +678,69 @@ function ConfidenceBadge({ confidence }) {
     low: tr("Low confidence · review"),
   }[confidence];
   return <span className={`confidence-badge confidence-${confidence}`} aria-label={label}>{label}</span>;
+}
+
+function RunReplay({ jobId, live }) {
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let timer;
+    setLoading(true);
+    setEvents([]);
+    setUnavailable(false);
+    const load = async () => {
+      try {
+        const res = await api(`/jobs/${jobId}/timeline`);
+        if (!active) return;
+        if (res.ok) {
+          setEvents(Array.isArray(res.data.events) ? res.data.events : []);
+          setUnavailable(!res.data.available);
+        } else setUnavailable(true);
+      } catch {
+        if (active) setUnavailable(true);
+      } finally {
+        if (active) setLoading(false);
+        if (active && live) timer = setTimeout(load, POLL_MS);
+      }
+    };
+    void load();
+    return () => { active = false; clearTimeout(timer); };
+  }, [jobId, live]);
+
+  const eventLabel = (event) => {
+    const label = {
+      queued: tr("Queued"),
+      started: tr("Started"),
+      retrying: tr("Retrying"),
+      completed: tr("Completed"),
+      failed: tr("Failed"),
+    }[event.type] || event.type;
+    return event.attempt > 0 ? `${label} · ${tr(`Attempt ${event.attempt}`)}` : label;
+  };
+
+  return (
+    <details className="run-replay">
+      <summary>{tr("Run timeline")} <span>{events.length ? tr(`${events.length} events`) : ""}</span></summary>
+      {loading ? <p className="fine">{tr("Loading agent activity…")}</p> : unavailable && events.length === 0 ? (
+        <p className="fine">{tr("Detailed replay is available for runs started after this feature was released.")}</p>
+      ) : events.length === 0 ? (
+        <p className="fine">{tr("No agent activity has been recorded yet.")}</p>
+      ) : (
+        <ol className="run-replay-events">
+          {events.map((event) => (
+            <li key={event.id} data-event={event.type}>
+              <span className="run-replay-agent">{tr("Agent")} {event.agentNumber}</span>
+              <span className="run-replay-action">{eventLabel(event)}{event.detail && <small translate="no"> · {event.detail}</small>}</span>
+              <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
 }
 
 function FollowUpBox({ job, jobId }) {

@@ -38,4 +38,13 @@ describe("API key gate", () => {
     expect(response.status).toBe(404);
     expect(response.body.error).toBe("not_found");
   });
+
+  test("run timeline remains behind the master API key", async () => {
+    process.env.MASTER_API_KEY = "test-master-key";
+    const unauthorized = await request(app).get("/jobs/invalid/timeline");
+    const authorized = await request(app).get("/jobs/invalid/timeline").set("x-api-key", "test-master-key");
+    expect(unauthorized.status).toBe(401);
+    expect(authorized.status).toBe(400);
+    expect(authorized.body.error).toBe("invalid_job_id");
+  });
 });

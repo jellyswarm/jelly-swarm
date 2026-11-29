@@ -67,6 +67,9 @@ app.use(async (req, res, next) => {
   } else if (req.method === "GET" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}\/followups$/.test(req.path)) {
     scope = "followup-read";
     limit = 120;
+  } else if (req.method === "GET" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}\/timeline$/.test(req.path)) {
+    scope = "timeline";
+    limit = 120;
   } else if (req.method === "GET" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}(?:\/agents)?$/.test(req.path)) {
     scope = "read";
     limit = 240;

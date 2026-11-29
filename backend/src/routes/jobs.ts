@@ -5,6 +5,7 @@ import { pool } from "../db";
 import { assertPaymentReadiness, getChainClient, getChainConfig, getEscrowGasStatus, getEscrowUsdcBalance, getPaymentConfig, paymentClaimTypes, verifyFundingReceipt } from "../services/chain";
 import { executeRefundPayout } from "../services/settlements";
 import { runJobAgents } from "../services/agents";
+import { parseTableSpec } from "../services/table-mode";
 
 export const jobsRouter = Router();
 
@@ -44,6 +45,9 @@ jobsRouter.post("/", async (req, res) => {
     return res.status(400).json({ error: "invalid_client_address" });
   }
   if (paymentMode !== "x402" && paymentMode !== "direct") return res.status(400).json({ error: "invalid_payment_mode" });
+  const table = parseTableSpec(req.body?.table);
+  if (table && "error" in table) return res.status(400).json({ error: table.error, maxItems: 40, maxColumns: 8 });
+  const outputFormat = table ? { type: "table", ...table.spec } : null;
 
   const payment = paymentConfiguration(res);
   if (!payment) return;
@@ -109,9 +113,9 @@ jobsRouter.post("/", async (req, res) => {
       return res.status(429).json({ error: "unpaid_quote_limit_exceeded", maximum: 20, windowMinutes: 10 });
     }
     await quoteClient.query(
-      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status)
-       VALUES ($1, $2, $3, $4, $5, 'payment_pending')`,
-      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString()],
+      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, output_format)
+       VALUES ($1, $2, $3, $4, $5, 'payment_pending', $6::jsonb)`,
+      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString(), outputFormat ? JSON.stringify(outputFormat) : null],
     );
     await quoteClient.query("COMMIT");
   } catch (error) {
@@ -139,6 +143,7 @@ jobsRouter.post("/", async (req, res) => {
     jobId: `0x${jobId}`,
     agentCount,
     paymentMode,
+    outputFormat,
     payment: requirements,
     paymentClaim: {
       domain: { name: "JellySwarmPaymentClaim", version: "1", chainId: chain.id, verifyingContract: payment.escrow },
@@ -245,7 +250,7 @@ jobsRouter.get("/:id", async (req, res) => {
   const result = await pool.query(
     `SELECT id, client_address AS "clientAddress", agent_count AS "agentCount",
             amount_base_units AS "amountBaseUnits", status, payment_tx_hash AS "paymentTransactionHash",
-            task, result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
+            task, output_format AS "outputFormat", result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
             settlement_deadline AS "settlementDeadline", settlement_tx_hash AS "settlementTransactionHash",
             client_payout_tx_hash AS "clientPayoutTransactionHash",
             treasury_payout_tx_hash AS "treasuryPayoutTransactionHash",

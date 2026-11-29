@@ -748,6 +748,8 @@ const text = {
   "The quote came back incomplete. Please try again.": "返回的报价不完整。请重试。",
   "Couldn't get a quote.": "无法获取报价。",
   "What you get back": "你会得到什么",
+  '"diverse" rotates agents through investor, skeptic, and user perspectives; requires at least 3 agents.': '"diverse" 会让智能体轮流采用投资者、怀疑者和用户视角；至少需要 3 个智能体。',
+  "Live progress while a job runs: one row per agent with its status (queued, running, completed or failed), assigned perspective when enabled, and output.": "任务运行时实时显示进度：每个智能体一行，列出状态（排队中、运行中、已完成或失败）、启用时的分配视角以及输出。",
   "START WITH A TEMPLATE": "从模板开始",
   "Pick a starting point": "选择一个起点",
   "Choose a template to fill the form. Replace bracketed text and sample options before getting a quote.": "选择模板来填写表单。获取报价前，请替换方括号中的内容和示例选项。",

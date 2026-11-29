@@ -31,6 +31,7 @@ export const JOB_REQUEST_SCHEMA = {
     clientAddress: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "The wallet that will pay and sign the payment claim." },
     paymentMode: { type: "string", enum: ["x402", "direct"], default: "x402" },
     responseLanguage: { type: "string", enum: ["en", "zh-CN"], default: "en" },
+    perspectiveMode: { type: "string", enum: ["diverse"], description: "Optional: rotates agents through investor, skeptic, and user analysis perspectives. Requires at least 3 agents." },
     items: {
       type: "array",
       items: { type: "string", maxLength: 2_000 },

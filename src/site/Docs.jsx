@@ -18,6 +18,7 @@ const ENDPOINTS = [
       ["clientAddress", "address", "Required", "The wallet that will pay and sign the payment claim."],
       ["paymentMode", "string", "Optional", '"x402" (default) answers 402 Payment Required with a PAYMENT-REQUIRED header. "direct" answers 201.'],
       ["responseLanguage", "string", "Optional", '"en" (default) or "zh-CN" for answers in Simplified Chinese.'],
+      ["perspectiveMode", "string", "Optional", '"diverse" rotates agents through investor, skeptic, and user perspectives; requires at least 3 agents.'],
       ["table", "object", "Optional", "{ items: string[], columns: string[] }: 1–40 rows and 1–8 columns. Returns one merged table instead of prose."],
       ["items", "string[]", "Optional", "Exactly agentCount entries: each agent works on one item instead of the whole task. Up to 2,000 characters each, 12,000 in total. Can't be combined with table."],
     ],
@@ -42,7 +43,7 @@ const ENDPOINTS = [
   "fundCall": { "contract": "0xb47c…0B65", "functionName": "transfer", "args": ["0x9392…FabD", "3600000"] },
   "gasToken": "HYPE"
 }`,
-    errors: ["invalid_task", "agent_count_out_of_range", "invalid_client_address", "invalid_table_items", "item_count_must_match_agent_count", "quote_in_progress", "unpaid_quote_limit_exceeded", "escrow_at_capacity", "jobs_paused"],
+    errors: ["invalid_task", "agent_count_out_of_range", "invalid_perspective_mode", "perspectives_require_three_agents", "invalid_client_address", "invalid_table_items", "item_count_must_match_agent_count", "quote_in_progress", "unpaid_quote_limit_exceeded", "escrow_at_capacity", "jobs_paused"],
   },
   {
     id: "submit-payment",
@@ -81,7 +82,8 @@ const ENDPOINTS = [
     "failedAgentCount": 0,
     "automaticRefundBaseUnits": "0",
     "agentFindings": ["…", "…"],
-    "agentConfidences": ["high", "medium", …]
+    "agentConfidences": ["high", "medium", …],
+    "agentPerspectives": ["investor", "skeptic", "user", …]
   },
   "errorCode": null,
   "paymentTransactionHash": "0x…",
@@ -95,9 +97,9 @@ const ENDPOINTS = [
     method: "GET",
     path: "/jobs/:id/agents",
     title: "Watch each agent",
-    body: "Live progress while a job runs: one row per agent with its status (queued, running, completed or failed) and output.",
+    body: "Live progress while a job runs: one row per agent with its status (queued, running, completed or failed), assigned perspective when enabled, and output.",
     response: `HTTP/1.1 200 OK
-{ "agents": [{ "agentNumber": 1, "status": "completed", "output": "…", "errorCode": null }, …] }`,
+{ "agents": [{ "agentNumber": 1, "perspective": "investor", "status": "completed", "output": "…", "errorCode": null }, …] }`,
     errors: ["invalid_job_id"],
   },
   {

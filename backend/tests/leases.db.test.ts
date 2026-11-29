@@ -71,6 +71,38 @@ dbDescribe("PostgreSQL safety integration", () => {
     }
   });
 
+  test("perspective mode saves and exposes balanced agent assignments", async () => {
+    const id = randomBytes(32).toString("hex");
+    jobIds.push(id);
+    await pool.query(
+      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, perspective_mode)
+       VALUES ($1, $2, $3, 3, 900000, 'running', 'diverse')`,
+      [id, "0xB64e1dB47748784E9D3fE125aa09D4Edb6163653", "integration perspective test"],
+    );
+    await pool.query(
+      `INSERT INTO swarm_job_agents (job_id, agent_number, status, perspective)
+       SELECT $1, n, 'queued', CASE ((n - 1) % 3)
+         WHEN 0 THEN 'investor' WHEN 1 THEN 'skeptic' WHEN 2 THEN 'user' END
+       FROM generate_series(1, 3) AS n`,
+      [id],
+    );
+
+    const oldKey = process.env.MASTER_API_KEY;
+    process.env.MASTER_API_KEY = "perspective-test-key";
+    try {
+      const [job, agents] = await Promise.all([
+        request(app).get(`/jobs/${id}`).set("x-api-key", "perspective-test-key"),
+        request(app).get(`/jobs/${id}/agents`).set("x-api-key", "perspective-test-key"),
+      ]);
+      expect(job.status).toBe(200);
+      expect(job.body.perspectiveMode).toBe("diverse");
+      expect(agents.body.agents.map((agent: { perspective: string }) => agent.perspective)).toEqual(["investor", "skeptic", "user"]);
+    } finally {
+      if (oldKey === undefined) delete process.env.MASTER_API_KEY;
+      else process.env.MASTER_API_KEY = oldKey;
+    }
+  });
+
   test("rate limits count requests atomically for one visitor bucket", async () => {
     const visitor = randomUUID();
     expect(await consumeRateLimit("db-integration", visitor, 1)).toBe(true);

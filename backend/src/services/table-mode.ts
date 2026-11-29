@@ -44,9 +44,10 @@ export function agentTablePrompt(spec: TableSpec): string {
   ].join("\n");
 }
 
-export function synthesisTablePrompt(spec: TableSpec): string {
+export function synthesisTablePrompt(spec: TableSpec, includesPerspectives = false): string {
   return [
     "Merge the independent agents' tables into one table.",
+    ...(includesPerspectives ? ["Some input records include a perspective label. Consider how those lenses affect the findings and preserve meaningful differences in the notes."] : []),
     `Rows, in this exact order: ${JSON.stringify(spec.items)}`,
     `Columns, in this exact order: ${JSON.stringify(spec.columns)}`,
     "For each cell, use the view most agents support. When agents clearly disagree, give the main view and the alternative briefly.",

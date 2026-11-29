@@ -8,6 +8,7 @@ import { answerFollowUp, runJobAgents } from "../services/agents";
 import { parseTableSpec } from "../services/table-mode";
 import { JOB_REQUEST_SCHEMA, bazaarExtension, serviceResource } from "../services/discovery";
 import { parseResponseLanguage } from "../services/response-language";
+import { parsePerspectiveMode, perspectiveModeError } from "../services/perspectives";
 import { FOLLOW_UP_LIMIT, FOLLOW_UP_LIFETIME_SECONDS, followUpDomain, followUpTypes, parseFollowUpSubmission } from "../services/followups";
 import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest, parseWalletSettings } from "../services/history";
 
@@ -43,10 +44,13 @@ jobsRouter.post("/", async (req, res) => {
   const paymentMode = req.body?.paymentMode ?? "x402";
   const responseLanguage = parseResponseLanguage(req.body?.responseLanguage);
   if (!responseLanguage) return res.status(400).json({ error: "invalid_response_language", supported: ["en", "zh-CN"] });
+  const perspectiveMode = parsePerspectiveMode(req.body?.perspectiveMode);
+  if (perspectiveMode === undefined) return res.status(400).json({ error: "invalid_perspective_mode", supported: ["diverse"] });
   if (task.length < 3 || task.length > 12_000) return res.status(400).json({ error: "invalid_task" });
   if (!Number.isInteger(agentCount) || agentCount < 1 || agentCount > 247) {
     return res.status(400).json({ error: "agent_count_out_of_range", maximum: 247 });
   }
+  if (perspectiveModeError(perspectiveMode, agentCount)) return res.status(400).json({ error: "perspectives_require_three_agents", minimum: 3 });
   let workItems: string[] | null = null;
   if (req.body?.items !== undefined) {
     if (!Array.isArray(req.body.items) || req.body.items.length !== agentCount) {
@@ -134,9 +138,9 @@ jobsRouter.post("/", async (req, res) => {
       return res.status(429).json({ error: "unpaid_quote_limit_exceeded", maximum: 20, windowMinutes: 10 });
     }
     await quoteClient.query(
-      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, work_items, output_format, response_language)
-       VALUES ($1, $2, $3, $4, $5, 'payment_pending', $6::jsonb, $7::jsonb, $8)`,
-      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString(), workItems ? JSON.stringify(workItems) : null, outputFormat ? JSON.stringify(outputFormat) : null, responseLanguage],
+      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, work_items, output_format, response_language, perspective_mode)
+       VALUES ($1, $2, $3, $4, $5, 'payment_pending', $6::jsonb, $7::jsonb, $8, $9)`,
+      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString(), workItems ? JSON.stringify(workItems) : null, outputFormat ? JSON.stringify(outputFormat) : null, responseLanguage, perspectiveMode],
     );
     await quoteClient.query("COMMIT");
   } catch (error) {
@@ -166,6 +170,7 @@ jobsRouter.post("/", async (req, res) => {
         maxAgents: 247,
         workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent",
         responseLanguage,
+        perspectiveMode,
         pricing: {
           pricePerAgentBaseUnits: payment.pricePerAgentBaseUnits.toString(),
           asset: payment.usdc,
@@ -192,6 +197,7 @@ jobsRouter.post("/", async (req, res) => {
     agentCount,
     workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent",
     responseLanguage,
+    perspectiveMode,
     itemCount: workItems?.length ?? null,
     paymentMode,
     outputFormat,
@@ -292,13 +298,14 @@ jobsRouter.post("/history", async (req, res) => {
     task: string;
     agent_count: number;
     response_language: string;
+    perspective_mode: string | null;
     amount_base_units: string;
     status: string;
     created_at: Date;
     output_format: { type?: string } | null;
     answer_preview: string | null;
   }>(
-    `SELECT id, task, agent_count, amount_base_units, status, created_at, output_format, response_language,
+    `SELECT id, task, agent_count, amount_base_units, status, created_at, output_format, response_language, perspective_mode,
             left(result->>'answer', 280) AS answer_preview
      FROM swarm_jobs WHERE ${where} ORDER BY created_at DESC LIMIT $2`,
     params,
@@ -310,6 +317,7 @@ jobsRouter.post("/history", async (req, res) => {
       task: job.task,
       agentCount: job.agent_count,
       responseLanguage: job.response_language,
+      perspectiveMode: job.perspective_mode,
       amountBaseUnits: String(job.amount_base_units),
       status: job.status,
       format: job.output_format?.type === "table" ? "table" : "answer",
@@ -410,7 +418,7 @@ jobsRouter.get("/:id", async (req, res) => {
   const result = await pool.query(
     `SELECT id, client_address AS "clientAddress", agent_count AS "agentCount",
             amount_base_units AS "amountBaseUnits", status, payment_tx_hash AS "paymentTransactionHash",
-            task, work_items AS items, output_format AS "outputFormat", response_language AS "responseLanguage", result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
+            task, work_items AS items, output_format AS "outputFormat", response_language AS "responseLanguage", perspective_mode AS "perspectiveMode", result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
             settlement_deadline AS "settlementDeadline", settlement_tx_hash AS "settlementTransactionHash",
             client_payout_tx_hash AS "clientPayoutTransactionHash",
             treasury_payout_tx_hash AS "treasuryPayoutTransactionHash",
@@ -426,7 +434,7 @@ jobsRouter.get("/:id/agents", async (req, res) => {
   const id = req.params.id.replace(/^0x/, "");
   if (!/^[\da-f]{64}$/i.test(id)) return res.status(400).json({ error: "invalid_job_id" });
   const result = await pool.query(
-    `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", status, output, confidence, error_code AS "errorCode",
+    `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", perspective, status, output, confidence, error_code AS "errorCode",
             created_at AS "createdAt", updated_at AS "updatedAt"
      FROM swarm_job_agents WHERE job_id = $1 ORDER BY agent_number`,
     [id.toLowerCase()],

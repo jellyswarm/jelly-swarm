@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import OrbitGallery from "../components/orbit/OrbitGallery.jsx";
 import EyeButton from "../components/eye/EyeButton.jsx";
-import { CtaBand, HorizonCrew, Planet, SectionHead, SitePage, media } from "./Layout.jsx";
+import { ContractAddress, CtaBand, HorizonCrew, Planet, SectionHead, SitePage, media } from "./Layout.jsx";
 import { Words } from "./Words.jsx";
 
 const TOTAL = 247;
@@ -183,6 +183,7 @@ export default function Home() {
               How it works
             </Link>
           </div>
+          <ContractAddress />
         </div>
         <HorizonCrew
           items={[

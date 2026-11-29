@@ -8,6 +8,24 @@ import { BusyButton } from "./parts.jsx";
 const DRAFT_KEY = "jelly-task";
 const PRESETS = [5, 12, 50, 120, 247];
 const clamp = (n) => Math.min(MAX_AGENTS, Math.max(1, Math.round(n) || 1));
+const MAX_ITEMS = 40;
+const MAX_COLUMNS = 8;
+const lines = (s) => s.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
+const cols = (s) => s.split(/[,\n]/).map((v) => v.trim()).filter(Boolean);
+const dupes = (list) => new Set(list.map((v) => v.toLowerCase())).size !== list.length;
+
+/** Returns a problem with the table setup, or "" when it's fine. */
+function tableProblem(items, columns) {
+  if (!items.length) return "Add at least one row, one per line.";
+  if (items.length > MAX_ITEMS) return `Use up to ${MAX_ITEMS} rows.`;
+  if (items.some((v) => v.length > 200)) return "Keep each row under 200 characters.";
+  if (dupes(items)) return "Each row needs to be different.";
+  if (!columns.length) return "Add at least one column.";
+  if (columns.length > MAX_COLUMNS) return `Use up to ${MAX_COLUMNS} columns.`;
+  if (columns.some((v) => v.length > 60)) return "Keep each column name under 60 characters.";
+  if (dupes(columns)) return "Each column needs a different name.";
+  return "";
+}
 
 export default function NewJob() {
   const navigate = useNavigate();
@@ -25,6 +43,12 @@ export default function NewJob() {
   });
   const [countText, setCountText] = useState("12");
   const [mode, setMode] = useState("x402");
+  const [format, setFormat] = useState(state?.table ? "table" : "answer");
+  const [itemsText, setItemsText] = useState(() => (state?.table?.items || []).join("\n"));
+  const [columnsText, setColumnsText] = useState(() => (state?.table?.columns || []).join(", "));
+  const items = lines(itemsText);
+  const columns = cols(columnsText);
+  const isTable = format === "table";
   const [busy, setBusy] = useState(false);
   const agents = clamp(Number(countText));
 
@@ -51,13 +75,15 @@ export default function NewJob() {
       taskRef.current?.focus();
       return toast("Your task needs between 3 and 12,000 characters.", "warn");
     }
+    const problem = isTable ? tableProblem(items, columns) : "";
+    if (problem) return toast(problem, "warn");
     setAgents(agents);
     setBusy(true);
     const progress = toast("Choose a wallet to continue…", "progress");
     try {
       const address = await ensureWallet();
       progress.update("Pricing your swarm…", "progress");
-      const res = await api("/jobs", { method: "POST", body: { task: text, agentCount: agents, clientAddress: address, paymentMode: mode } });
+      const res = await api("/jobs", { method: "POST", body: { task: text, agentCount: agents, clientAddress: address, paymentMode: mode, ...(isTable ? { table: { items, columns } } : {}) } });
       if (res.status !== 402 && res.status !== 201) throw new ApiError(res.status, res.data);
       const q = res.data;
       const accept = q.payment?.accepts?.[0];
@@ -73,6 +99,7 @@ export default function NewJob() {
         paymentClaim: q.paymentClaim,
         clientAddress: (accept.extra?.clientAddress || address).toLowerCase(),
         paymentMode: q.paymentMode || mode,
+        format: isTable ? "table" : undefined,
         status: "payment_pending",
       });
       setTask("");
@@ -92,24 +119,104 @@ export default function NewJob() {
     <div className="new-grid">
       <div className="panel composer">
         <form onSubmit={submit} noValidate>
+          <span className="field-label" id="format-label">
+            What you get back
+          </span>
+          <div className="segmented format-switch" role="radiogroup" aria-labelledby="format-label">
+            {[
+              ["answer", "Written answer"],
+              ["table", "Table"],
+            ].map(([value, label]) => (
+              <button type="button" role="radio" key={value} aria-checked={format === value} onClick={() => setFormat(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+
           <label className="field-label" htmlFor="task">
-            Your task
+            {isTable ? "What should the agents look up?" : "Your task"}
           </label>
           <textarea
             id="task"
             ref={taskRef}
-            rows={7}
             maxLength={12000}
             required
             aria-invalid={bad}
             value={task}
             onChange={(e) => setTask(e.target.value)}
-            placeholder="Compare the three most-used bridges to Elysium and recommend one, with reasons."
+            rows={isTable ? 3 : 7}
+            placeholder={
+              isTable
+                ? "Research these Layer 2 networks as of today."
+                : "Compare the three most-used bridges to Elysium and recommend one, with reasons."
+            }
           />
           <div className="field-hint">
             <span className={bad ? "bad" : ""}>{bad ? "Use 3 to 12,000 characters." : "3 to 12,000 characters."}</span>
             <span>{task.length.toLocaleString()} / 12,000</span>
           </div>
+
+          {isTable && (
+            <div className="table-setup">
+              <div>
+                <label className="field-label" htmlFor="table-items">
+                  Rows <small>one per line</small>
+                </label>
+                <textarea
+                  id="table-items"
+                  rows={6}
+                  value={itemsText}
+                  onChange={(e) => setItemsText(e.target.value)}
+                  placeholder={"Arbitrum\nBase\nOptimism\nzkSync"}
+                />
+                <div className="field-hint">
+                  <span className={items.length > MAX_ITEMS ? "bad" : ""}>Up to {MAX_ITEMS} rows.</span>
+                  <span>{items.length} / {MAX_ITEMS}</span>
+                </div>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="table-columns">
+                  Columns <small>separated by commas</small>
+                </label>
+                <input
+                  id="table-columns"
+                  type="text"
+                  value={columnsText}
+                  onChange={(e) => setColumnsText(e.target.value)}
+                  placeholder="Launch year, Token, Main risk"
+                />
+                <div className="field-hint">
+                  <span className={columns.length > MAX_COLUMNS ? "bad" : ""}>Up to {MAX_COLUMNS} columns.</span>
+                  <span>{columns.length} / {MAX_COLUMNS}</span>
+                </div>
+                {items.length > 0 && columns.length > 0 && (
+                  <div className="table-preview" aria-label="Table preview">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          {columns.slice(0, MAX_COLUMNS).map((c) => (
+                            <th key={c}>{c}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.slice(0, 3).map((it) => (
+                          <tr key={it}>
+                            <td>{it}</td>
+                            {columns.slice(0, MAX_COLUMNS).map((c) => (
+                              <td key={c} aria-label="To be filled">…</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {items.length > 3 && <span className="fine left">+ {items.length - 3} more rows</span>}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="field-row">
             <div>
@@ -183,6 +290,10 @@ export default function NewJob() {
           <div>
             <dt>Synthesis</dt>
             <dd>Included</dd>
+          </div>
+          <div>
+            <dt>Format</dt>
+            <dd>{isTable ? `Table · ${items.length || 0} × ${columns.length || 0}` : "Written answer"}</dd>
           </div>
           <div>
             <dt>Network</dt>

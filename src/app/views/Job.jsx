@@ -45,7 +45,66 @@ function TxLink({ hash }) {
   );
 }
 
-/** A small, safe markdown subset for answers: headings, bullet and numbered lists, bold and code. */
+const splitRow = (line) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((c) => c.trim().replace(/\\\|/g, "|"));
+const isDivider = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line);
+
+/** CSV for spreadsheets: every cell quoted, quotes doubled. */
+export function toCsv(head, rows) {
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  return [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n");
+}
+
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function DataTable({ head, rows, inline }) {
+  return (
+    <div className="data-table" tabIndex={0} role="region" aria-label="Answer table">
+      <table>
+        <thead>
+          <tr>
+            {head.map((h, i) => (
+              <th key={i} scope="col">
+                {inline ? inline(h, `h${i}`) : h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              {head.map((_, j) =>
+                j === 0 ? (
+                  <th key={j} scope="row">
+                    {inline ? inline(r[j] ?? "", `${i}-${j}`) : r[j]}
+                  </th>
+                ) : (
+                  <td key={j} data-unknown={/^unknown$/i.test(String(r[j] ?? "").trim()) || undefined}>
+                    {inline ? inline(r[j] ?? "", `${i}-${j}`) : r[j]}
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A small, safe markdown subset for answers: headings, lists, tables, bold and code. */
 function Markdown({ text }) {
   const inline = (s, key) => {
     const parts = String(s).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -65,12 +124,22 @@ function Markdown({ text }) {
     if (list) blocks.push(list);
     list = null;
   };
-  String(text || "")
-    .split(/\r?\n/)
-    .forEach((raw, n) => {
+  const all = String(text || "").split(/\r?\n/);
+  let skip = -1;
+  all.forEach((raw, n) => {
+      if (n <= skip) return;
       const line = raw.trimEnd();
       let m;
-      if (!line.trim()) flush();
+      if (line.includes("|") && isDivider(all[n + 1] || "")) {
+        // GitHub-style table: header row, divider row, then body rows.
+        flush();
+        const head = splitRow(line);
+        const rows = [];
+        let k = n + 2;
+        while (k < all.length && all[k].includes("|") && all[k].trim()) rows.push(splitRow(all[k++]));
+        skip = k - 1;
+        blocks.push(<DataTable key={n} head={head} rows={rows} inline={inline} />);
+      } else if (!line.trim()) flush();
       else if ((m = line.match(/^#{1,6}\s+(.*)$/))) {
         flush();
         blocks.push(<h3 key={n}>{inline(m[1], n)}</h3>);
@@ -491,6 +560,10 @@ function RunningBox({ job, n, agents }) {
 function ResultBox({ job, onCopy }) {
   const r = job.result || {};
   const findings = Array.isArray(r.agentFindings) ? r.agentFindings : [];
+  const t = r.table && Array.isArray(r.table.columns) && Array.isArray(r.table.rows) ? r.table : null;
+  const head = t ? ["Item", ...t.columns] : [];
+  const rows = t ? t.rows.map((row) => [row.item, ...(row.cells || [])]) : [];
+  const unknown = rows.reduce((sum, row) => sum + row.slice(1).filter((c) => /^unknown$/i.test(String(c).trim())).length, 0);
   return (
     <>
       {job.status !== "settled" && (
@@ -498,12 +571,36 @@ function ResultBox({ job, onCopy }) {
           Your answer is ready. The payment is still moving from escrow to the treasury, so this job isn't fully settled yet.
         </div>
       )}
-      <div className="answer">
-        <Markdown text={r.answer} />
-      </div>
+      {t ? (
+        <div className="answer table-answer">
+          <div className="table-meta">
+            <span className="tag">Table</span>
+            <span>
+              {rows.length} rows × {t.columns.length} columns
+              {unknown ? ` · ${unknown} cell${unknown === 1 ? "" : "s"} unknown` : ""}
+            </span>
+          </div>
+          <DataTable head={head} rows={rows} />
+          {t.notes && <p className="table-notes">{t.notes}</p>}
+        </div>
+      ) : (
+        <div className="answer">
+          <Markdown text={r.answer} />
+        </div>
+      )}
       <div className="actions" style={{ marginTop: 12 }}>
-        <button className="button small" type="button" onClick={() => onCopy(r.answer || "", "Answer copied.")}>
-          Copy answer
+        {t && (
+          <>
+            <button className="button small primary" type="button" onClick={() => download(`jellyswarm-${job.id.slice(2, 10)}.csv`, toCsv(head, rows))}>
+              Download CSV
+            </button>
+            <button className="button small" type="button" onClick={() => onCopy(toCsv(head, rows).replace(/\r\n/g, "\n"), "Table copied as CSV.")}>
+              Copy as CSV
+            </button>
+          </>
+        )}
+        <button className="button small" type="button" onClick={() => onCopy(r.answer || "", t ? "Table copied as Markdown." : "Answer copied.")}>
+          {t ? "Copy as Markdown" : "Copy answer"}
         </button>
       </div>
       {findings.length > 0 && (

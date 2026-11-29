@@ -21,6 +21,11 @@
 
 JellySwarm turns a complex request into parallel work. Give it one task and choose up to 247 AI agents. They explore the task independently; a final synthesis brings their findings together into one answer.
 
+### JellySwarm token
+
+- **Contract address:** [`0xc7d44017bb55bc5cb7f73de68fac781244a4439c`](https://elysium.kinetiq.xyz/address/0xc7d44017bb55bc5cb7f73de68fac781244a4439c)
+- **Dexscreener:** [Open token page](https://dexscreener.com/elysium/0xc00fc48308d843cc58cf8294739a0a40dbfd3bd8485d0a9ad06a9a53c521f45c)
+
 ## Why a swarm?
 
 Many useful tasks benefit from more than one perspective. A single answer can miss alternatives, edge cases, or useful disagreement. JellySwarm gives each agent the same goal, gathers their separate work, and produces one result for a person to review.
@@ -45,11 +50,6 @@ Jobs run on Elysium and are paid upfront in USDC. The app offers a custom direct
 - **App:** [jellyswarm.app](https://www.jellyswarm.app)
 - **API health:** [api.jellyswarm.app/health](https://api.jellyswarm.app/health)
 - **Network:** Elysium mainnet
-
-### JellySwarm token
-
-- **Contract address:** [`0xc7d44017bb55bc5cb7f73de68fac781244a4439c`](https://elysium.kinetiq.xyz/address/0xc7d44017bb55bc5cb7f73de68fac781244a4439c)
-- **Dexscreener:** [Open token page](https://dexscreener.com/elysium/0xc00fc48308d843cc58cf8294739a0a40dbfd3bd8485d0a9ad06a9a53c521f45c)
 
 ### A real job, from quote to settlement
 

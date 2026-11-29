@@ -815,6 +815,10 @@ const text = {
   "Prefer the UI?": "更喜欢使用界面？",
   "Or just": "或者直接",
   "use the app.": "使用网页应用。",
+  Product: "产品",
+  Developers: "开发者",
+  "No API key needed, this goes through the same public proxy the web app uses. Fund your wallet with USDC and a little HYPE for gas on Elysium.":
+    "无需 API 密钥，所有请求均通过网页应用所使用的同源公共代理。请为你的钱包充值 USDC 和少量 HYPE（用于 Elysium 网络 Gas）。",
 };
 
 // Text with numbers or names in it. Each entry is [pattern, replacement]; a function receives the match.

@@ -627,6 +627,7 @@ em {
   border-radius: 16px;
   background: rgb(4 19 24 / 0.52);
   text-align: center;
+  margin-bottom: 20px;
 }
 
 .contract-address-label {
@@ -1212,18 +1213,62 @@ details p {
 }
 
 .code-block {
-  position: relative;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: rgb(4 19 23 / 0.85);
   overflow: hidden;
 }
 
+.code-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgb(255 255 255 / 0.02);
+}
+
+.code-block-dots {
+  display: flex;
+  gap: 7px;
+}
+
+.code-block-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
 .code-block pre {
   margin: 0;
   padding: 24px;
-  overflow-x: auto;
+  overflow: auto;
   max-height: 560px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.code-block pre::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.code-block pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.code-block pre::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.code-block pre::-webkit-scrollbar-thumb:hover {
+  background: rgb(110 243 207 / 0.4);
+  background-clip: padding-box;
 }
 
 .code-block code {
@@ -1233,12 +1278,8 @@ details p {
 }
 
 .code-copy {
-  position: absolute;
-  top: 12px;
-  right: 12px;
   min-height: 34px;
-  padding: 6px 12px;
-  z-index: 1;
+  padding: 6px 14px;
 }
 
 .split {
@@ -1301,29 +1342,46 @@ footer {
   background: var(--space-950);
 }
 
-.footer-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px 32px;
+.footer-grid {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) repeat(3, minmax(120px, 1fr));
+  gap: 32px;
   width: min(var(--max), 100%);
   margin-inline: auto;
 }
 
-.footer-top nav {
+.footer-brand {
   display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  margin-left: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
 }
 
-.footer-top nav a {
+.footer-grid nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.footer-grid nav a {
   color: var(--muted);
   text-decoration: none;
 }
 
-.footer-top nav a:hover {
+.footer-grid nav a:hover {
   color: var(--text);
+}
+
+@media (max-width: 760px) {
+  .footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 36px;
+  }
+
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
 }
 
 footer > .contract-address {

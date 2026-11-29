@@ -98,7 +98,7 @@ adminRouter.get("/jobs", async (req, res) => {
   const requestedLimit = Number(req.query.limit ?? 50);
   const limit = Number.isSafeInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
   const result = await pool.query(
-    `SELECT id, client_address AS "clientAddress", task, agent_count AS "agentCount",
+    `SELECT id, client_address AS "clientAddress", task, agent_count AS "agentCount", response_language AS "responseLanguage",
             amount_base_units AS "amountBaseUnits", status, payment_tx_hash AS "paymentTransactionHash",
             successful_agent_count AS "successfulAgentCount", error_code AS "errorCode",
             settlement_share_bps AS "settlementShareBps", settlement_tx_hash AS "settlementTransactionHash",
@@ -121,7 +121,7 @@ adminRouter.get("/jobs/:id", async (req, res) => {
   if (!jobIdPattern.test(req.params.id)) return adminError(res, 400, "invalid_job_id");
   const [jobResult, agents, payouts] = await Promise.all([
     pool.query(
-      `SELECT id, client_address AS "clientAddress", task, work_items AS items, output_format AS "outputFormat", agent_count AS "agentCount",
+      `SELECT id, client_address AS "clientAddress", task, work_items AS items, output_format AS "outputFormat", agent_count AS "agentCount", response_language AS "responseLanguage",
               amount_base_units AS "amountBaseUnits", status, payment_tx_hash AS "paymentTransactionHash",
               result, error_code AS "errorCode", successful_agent_count AS "successfulAgentCount",
               automatic_refund_base_units AS "automaticRefundBaseUnits",

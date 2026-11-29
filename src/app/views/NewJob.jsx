@@ -54,6 +54,7 @@ export default function NewJob() {
   });
   const [countText, setCountText] = useState("12");
   const [mode, setMode] = useState("x402");
+  const [responseLanguage, setResponseLanguage] = useState(state?.responseLanguage || "en");
   const [format, setFormat] = useState(state?.table ? "table" : state?.workItems ? "items" : "answer");
   const [itemsText, setItemsText] = useState(() => (state?.table?.items || []).join("\n"));
   const [columnsText, setColumnsText] = useState(() => (state?.table?.columns || []).join(", "));
@@ -109,7 +110,7 @@ export default function NewJob() {
     try {
       const address = await ensureWallet();
       progress.update("Pricing your swarm…", "progress");
-      const res = await api("/jobs", { method: "POST", body: { task: text, agentCount: agents, clientAddress: address, paymentMode: mode, ...(isTable ? { table: { items, columns } } : isItems ? { items: workItems } : {}) } });
+      const res = await api("/jobs", { method: "POST", body: { task: text, agentCount: agents, clientAddress: address, paymentMode: mode, responseLanguage, ...(isTable ? { table: { items, columns } } : isItems ? { items: workItems } : {}) } });
       if (res.status !== 402 && res.status !== 201) throw new ApiError(res.status, res.data);
       const q = res.data;
       const accept = q.payment?.accepts?.[0];
@@ -125,6 +126,7 @@ export default function NewJob() {
         paymentClaim: q.paymentClaim,
         clientAddress: (accept.extra?.clientAddress || address).toLowerCase(),
         paymentMode: q.paymentMode || mode,
+        responseLanguage: q.responseLanguage || responseLanguage,
         workMode: q.workMode,
         items: isItems ? workItems : undefined,
         format: isTable ? "table" : undefined,
@@ -273,6 +275,15 @@ export default function NewJob() {
             </div>
           )}
 
+          <div className="response-language-field">
+            <label className="field-label" htmlFor="response-language">{t("Response language")}</label>
+            <select id="response-language" value={responseLanguage} onChange={(e) => setResponseLanguage(e.target.value)}>
+              <option value="en">{t("English")}</option>
+              <option value="zh-CN">{t("Mandarin Chinese (Simplified Chinese)")}</option>
+            </select>
+            <p className="field-note">{t("Agents and the final answer will use this language. Names and labels stay as entered.")}</p>
+          </div>
+
           <div className="field-row">
             <div>
               <label className="field-label" htmlFor="agent-count">
@@ -381,6 +392,10 @@ export default function NewJob() {
           <div>
             <dt>Format</dt>
             <dd>{isTable ? `Table · ${items.length || 0} × ${columns.length || 0}` : isItems ? `One per item · ${workItems.length}` : "Written answer"}</dd>
+          </div>
+          <div>
+            <dt>{t("Response language")}</dt>
+            <dd>{responseLanguage === "zh-CN" ? t("Mandarin Chinese") : t("English")}</dd>
           </div>
           <div>
             <dt>Network</dt>

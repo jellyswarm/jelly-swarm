@@ -6,6 +6,7 @@ import { assertPaymentReadiness, getChainClient, getChainConfig, getEscrowGasSta
 import { executeRefundPayout } from "../services/settlements";
 import { runJobAgents } from "../services/agents";
 import { parseTableSpec } from "../services/table-mode";
+import { parseResponseLanguage } from "../services/response-language";
 import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest } from "../services/history";
 
 export const jobsRouter = Router();
@@ -38,6 +39,8 @@ jobsRouter.post("/", async (req, res) => {
   const agentCount = req.body?.agentCount;
   const clientAddress = req.body?.clientAddress;
   const paymentMode = req.body?.paymentMode ?? "x402";
+  const responseLanguage = parseResponseLanguage(req.body?.responseLanguage);
+  if (!responseLanguage) return res.status(400).json({ error: "invalid_response_language", supported: ["en", "zh-CN"] });
   if (task.length < 3 || task.length > 12_000) return res.status(400).json({ error: "invalid_task" });
   if (!Number.isInteger(agentCount) || agentCount < 1 || agentCount > 247) {
     return res.status(400).json({ error: "agent_count_out_of_range", maximum: 247 });
@@ -129,9 +132,9 @@ jobsRouter.post("/", async (req, res) => {
       return res.status(429).json({ error: "unpaid_quote_limit_exceeded", maximum: 20, windowMinutes: 10 });
     }
     await quoteClient.query(
-      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, work_items, output_format)
-       VALUES ($1, $2, $3, $4, $5, 'payment_pending', $6::jsonb, $7::jsonb)`,
-      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString(), workItems ? JSON.stringify(workItems) : null, outputFormat ? JSON.stringify(outputFormat) : null],
+      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, work_items, output_format, response_language)
+       VALUES ($1, $2, $3, $4, $5, 'payment_pending', $6::jsonb, $7::jsonb, $8)`,
+      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString(), workItems ? JSON.stringify(workItems) : null, outputFormat ? JSON.stringify(outputFormat) : null, responseLanguage],
     );
     await quoteClient.query("COMMIT");
   } catch (error) {
@@ -152,13 +155,14 @@ jobsRouter.post("/", async (req, res) => {
       payTo: payment.escrow,
       resource: `/jobs/${jobId}`,
       description: `JellySwarm job with ${agentCount} agents; synthesis included`,
-      extra: { jobId: `0x${jobId}`, clientAddress: clientAddress.toLowerCase(), agentCount, itemCount: workItems?.length ?? null, maxAgents: 247, workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent" },
+      extra: { jobId: `0x${jobId}`, clientAddress: clientAddress.toLowerCase(), agentCount, itemCount: workItems?.length ?? null, maxAgents: 247, workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent", responseLanguage },
     }],
   };
   const response = {
     jobId: `0x${jobId}`,
     agentCount,
     workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent",
+    responseLanguage,
     itemCount: workItems?.length ?? null,
     paymentMode,
     outputFormat,
@@ -210,13 +214,14 @@ jobsRouter.post("/history", async (req, res) => {
     id: string;
     task: string;
     agent_count: number;
+    response_language: string;
     amount_base_units: string;
     status: string;
     created_at: Date;
     output_format: { type?: string } | null;
     answer_preview: string | null;
   }>(
-    `SELECT id, task, agent_count, amount_base_units, status, created_at, output_format,
+    `SELECT id, task, agent_count, amount_base_units, status, created_at, output_format, response_language,
             left(result->>'answer', 280) AS answer_preview
      FROM swarm_jobs WHERE ${where} ORDER BY created_at DESC LIMIT $2`,
     params,
@@ -227,6 +232,7 @@ jobsRouter.post("/history", async (req, res) => {
       id: `0x${job.id.trim()}`,
       task: job.task,
       agentCount: job.agent_count,
+      responseLanguage: job.response_language,
       amountBaseUnits: String(job.amount_base_units),
       status: job.status,
       format: job.output_format?.type === "table" ? "table" : "answer",
@@ -326,7 +332,7 @@ jobsRouter.get("/:id", async (req, res) => {
   const result = await pool.query(
     `SELECT id, client_address AS "clientAddress", agent_count AS "agentCount",
             amount_base_units AS "amountBaseUnits", status, payment_tx_hash AS "paymentTransactionHash",
-            task, work_items AS items, output_format AS "outputFormat", result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
+            task, work_items AS items, output_format AS "outputFormat", response_language AS "responseLanguage", result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
             settlement_deadline AS "settlementDeadline", settlement_tx_hash AS "settlementTransactionHash",
             client_payout_tx_hash AS "clientPayoutTransactionHash",
             treasury_payout_tx_hash AS "treasuryPayoutTransactionHash",

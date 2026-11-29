@@ -37,6 +37,7 @@ export const ERRORS = {
   agent_count_out_of_range: "Pick between 1 and 247 agents.",
   invalid_client_address: "Connect a valid wallet first.",
   invalid_payment_mode: "Choose x402 or Direct.",
+  invalid_response_language: "Choose English or Mandarin Chinese.",
   invalid_table: "Set up your table with rows and columns.",
   invalid_table_items: "Use 1 to 40 different rows, each under 200 characters.",
   invalid_table_columns: "Use 1 to 8 different columns, each under 60 characters.",

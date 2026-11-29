@@ -389,6 +389,7 @@ export default function Job() {
   } else {
     const n = Number(job.agentCount || saved.agentCount || 0);
     const amount = job.amountBaseUnits || saved.amount;
+    const responseLanguage = job.responseLanguage || saved.responseLanguage || "en";
     const st = STATUS[job.status] || { label: job.status };
     body = (
       <>
@@ -409,6 +410,7 @@ export default function Job() {
           <StatePill status={job.status} raw />
         </div>
         <Timeline status={job.status} />
+        <p className="fine">{tr("Response language")}: {responseLanguage === "zh-CN" ? tr("Mandarin Chinese") : tr("English")}</p>
         {(saved.task || job.task) && (
           <p className="muted" style={{ marginBottom: 18 }} translate="no">
             “{clip(saved.task || job.task, 220)}”

@@ -666,6 +666,13 @@ const text = {
   "Every endpoint, field and error is in the": "所有接口、字段和错误都在",
   SDK: "SDK",
 
+  // ── App: export
+  Export: "导出",
+  "Report (.md)": "报告 (.md)",
+  "Save as PDF": "保存为 PDF",
+  "Table (.csv)": "表格 (.csv)",
+  "agents ·": "个智能体 ·",
+
   // ── App: rerun
   "Run again": "再次运行",
   "Try again with a new job": "用新任务再试一次",
@@ -967,6 +974,7 @@ const text = {
 
 // Text with numbers or names in it. Each entry is [pattern, replacement]; a function receives the match.
 const patterns = [
+  [/^(\d+) tables \(\.csv\)$/, "$1 个表格 (.csv)"],
   [/^(\d+) jobs from your wallet · synced (.+)$/, "来自你钱包的 $1 个任务 · $2 已同步"],
   [/^Signed in\. Loaded (\d+) jobs from your wallet\.$/, "已登录。已从你的钱包加载 $1 个任务。"],
   [/^(\d+) jobs from your wallet$/, "来自你钱包的 $1 个任务"],
@@ -1022,6 +1030,18 @@ const ignore = [
   "· {} USDC",
   "{} USDC",
   "{} jobs from your wallet",
+  "{} tables (.csv)",
+  // Contents of the downloaded Markdown report (a file, like the answer itself, stays in English).
+  "**Task:** {}",
+  "- Job: {}",
+  "- Agents: {}{}",
+  "({} finished)",
+  "- Paid: {} USDC on Elysium",
+  "- Created: {}",
+  "- Link: https://www.jellyswarm.app/app/job/{}",
+  "_No answer text was returned._",
+  "({} confidence)",
+  "Made with JellySwarm, a swarm of independent AI agents. AI output can be wrong; check anything important.",
   "{} jobs from your wallet · synced {}",
   "Signed in. Loaded {} jobs from your wallet.",
   "Elysium Arbitrum Optimism", // placeholder example, names stay as they are

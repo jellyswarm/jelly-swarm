@@ -70,13 +70,76 @@ export function toCsv(head, rows) {
   return [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n");
 }
 
-function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+function download(name, text, type = "text/csv;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Every GitHub-style table in a Markdown answer, as { head, rows }. */
+export function markdownTables(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  const tables = [];
+  for (let n = 0; n < lines.length; n++) {
+    if (!lines[n].includes("|") || !isDivider(lines[n + 1] || "")) continue;
+    const head = splitRow(lines[n]);
+    const rows = [];
+    let k = n + 2;
+    while (k < lines.length && lines[k].includes("|") && lines[k].trim()) rows.push(splitRow(lines[k++]));
+    tables.push({ head, rows });
+    n = k - 1;
+  }
+  return tables;
+}
+
+/** A Markdown report of the job: task, details, the answer and every agent's finding. */
+export function reportMarkdown(job) {
+  const r = job.result || {};
+  const findings = Array.isArray(r.agentFindings) ? r.agentFindings : [];
+  const confidences = Array.isArray(r.agentConfidences) ? r.agentConfidences : [];
+  const items = Array.isArray(r.items) ? r.items : [];
+  const created = job.createdAt ? new Date(job.createdAt).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "";
+  const out = [
+    "# JellySwarm answer",
+    "",
+    `**Task:** ${String(job.task || "").trim()}`,
+    "",
+    `- Job: ${job.id}`,
+    `- Agents: ${job.agentCount}${r.successfulAgentCount != null ? ` (${r.successfulAgentCount} finished)` : ""}`,
+    job.amountBaseUnits ? `- Paid: ${formatUsdc(job.amountBaseUnits)} USDC on Elysium` : null,
+    created ? `- Created: ${created}` : null,
+    `- Link: https://www.jellyswarm.app/app/job/${job.id}`,
+    "",
+    "## Answer",
+    "",
+    String(r.answer || "").trim() || "_No answer text was returned._",
+  ].filter((line) => line !== null);
+  if (findings.length) {
+    out.push("", "## What each agent found");
+    findings.forEach((f, i) => {
+      const label = [items[i] ? `· ${items[i]}` : "", confidences[i] ? `(${confidences[i]} confidence)` : ""].filter(Boolean).join(" ");
+      out.push("", `### Agent ${i + 1}${label ? ` ${label}` : ""}`, "", String(f || "No output.").trim());
+    });
+  }
+  out.push("", "---", "", "Made with JellySwarm, a swarm of independent AI agents. AI output can be wrong; check anything important.", "");
+  return out.join("\n");
+}
+
+/** Prints only the job's answer and findings (the browser's "Save as PDF"), with every finding opened. */
+function printReport() {
+  const closed = [...document.querySelectorAll(".print-area details:not([open])")];
+  closed.forEach((d) => (d.open = true));
+  const restore = () => {
+    closed.forEach((d) => (d.open = false));
+    document.documentElement.classList.remove("printing-report");
+    removeEventListener("afterprint", restore);
+  };
+  document.documentElement.classList.add("printing-report");
+  addEventListener("afterprint", restore);
+  window.print();
 }
 
 function DataTable({ head, rows, inline }) {
@@ -610,8 +673,24 @@ function ResultBox({ job, onCopy, onRerun }) {
   const head = t ? [tr("Item"), ...t.columns] : [];
   const rows = t ? t.rows.map((row) => [row.item, ...(row.cells || [])]) : [];
   const unknown = rows.reduce((sum, row) => sum + row.slice(1).filter((c) => /^unknown$/i.test(String(c).trim())).length, 0);
+  const answerTables = t ? [] : markdownTables(r.answer);
+  const fileBase = `jellyswarm-${job.id.slice(2, 10)}`;
+  const downloadTables = () =>
+    download(`${fileBase}-tables.csv`, answerTables.map((x) => toCsv(x.head, x.rows)).join("\r\n\r\n"));
   return (
-    <>
+    <div className="print-area">
+      <header className="print-head" aria-hidden="true">
+        <img src="/media/brand-pfp.png" alt="" />
+        <div>
+          <strong>JellySwarm</strong>
+          <span translate="no">
+            {job.agentCount} agents · {job.id}
+          </span>
+        </div>
+      </header>
+      <p className="print-task" translate="no">
+        {job.task}
+      </p>
       {job.status !== "settled" && (
         <div className="notice info" style={{ marginBottom: 14 }}>
           Your answer is ready. The payment is still moving from escrow to the treasury, so this job isn't fully settled yet.
@@ -652,6 +731,20 @@ function ResultBox({ job, onCopy, onRerun }) {
           <span aria-hidden="true">↻</span> Run again
         </button>
       </div>
+      <div className="export-row" role="group" aria-label="Export">
+        <span>Export</span>
+        <button className="button small" type="button" onClick={() => download(`${fileBase}.md`, reportMarkdown(job), "text/markdown;charset=utf-8")}>
+          Report (.md)
+        </button>
+        <button className="button small" type="button" onClick={printReport}>
+          Save as PDF
+        </button>
+        {answerTables.length > 0 && (
+          <button className="button small" type="button" onClick={downloadTables}>
+            {answerTables.length === 1 ? "Table (.csv)" : `${answerTables.length} tables (.csv)`}
+          </button>
+        )}
+      </div>
       {findings.length > 0 && (
         <div className="findings">
           <h3>What each agent found</h3>
@@ -685,7 +778,7 @@ function ResultBox({ job, onCopy, onRerun }) {
           </div>
         )}
       </dl>
-    </>
+    </div>
   );
 }
 

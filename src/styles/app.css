@@ -2406,3 +2406,111 @@ html.touring {
   color: inherit;
   font-family: var(--mono);
 }
+
+/* ───────── Export ───────── */
+
+.export-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.export-row > span {
+  margin-right: 4px;
+  font: 700 11px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.print-head,
+.print-task {
+  display: none;
+}
+
+/* "Save as PDF": print only the answer and findings, on white, with a small JellySwarm header. */
+@media print {
+  html.printing-report body {
+    background: #fff !important;
+  }
+
+  html.printing-report body * {
+    visibility: hidden;
+  }
+
+  html.printing-report .print-area,
+  html.printing-report .print-area * {
+    visibility: visible;
+  }
+
+  html.printing-report .print-area {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: 0 8mm;
+    color: #0a1f24;
+    background: #fff;
+  }
+
+  html.printing-report .print-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #cfe3de;
+  }
+
+  html.printing-report .print-head img {
+    width: 28px;
+    height: 28px;
+  }
+
+  html.printing-report .print-head strong {
+    display: block;
+    font-size: 15px;
+  }
+
+  html.printing-report .print-head span {
+    font: 400 9px var(--mono);
+    color: #3d5f63;
+  }
+
+  html.printing-report .print-task {
+    display: block;
+    margin: 0 0 14px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  html.printing-report .print-area .actions,
+  html.printing-report .print-area .export-row,
+  html.printing-report .print-area .notice,
+  html.printing-report .print-area .kv {
+    display: none !important;
+  }
+
+  html.printing-report .print-area .answer {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  html.printing-report .print-area .findings details {
+    break-inside: avoid;
+    border-color: #cfe3de;
+    background: none;
+    color: #0a1f24;
+  }
+
+  html.printing-report .print-area .findings summary,
+  html.printing-report .print-area .findings p,
+  html.printing-report .print-area .field-note {
+    color: #0a1f24;
+  }
+
+  html.printing-report .data-table {
+    overflow: visible;
+  }
+}

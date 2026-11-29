@@ -727,6 +727,20 @@ const text = {
   "Chain ID": "链 ID",
   "Gas token": "Gas 代币",
   "Each job is one USDC transfer you approve yourself. JellySwarm never asks for approvals or signatures beyond that.": "每个任务只是一笔由你亲自批准的 USDC 转账。除此之外，JellySwarm 从不请求授权或签名。",
+  "Check the box to confirm you want to go over your spending cap.": "请勾选确认框以确认超出你的消费上限。",
+  "This is over both your per-job cap and today's budget.": "这同时超出了你的单次任务上限和今日预算。",
+  "This job is over your per-job spending cap.": "该任务超出了你的单次任务消费上限。",
+  "This would push you over today's spending budget.": "这将使你的消费超出今日预算。",
+  "Go over my cap anyway": "仍然超出我的上限",
+  "Caps need to be a positive number, or left blank for no cap.": "上限必须是正数，或留空表示不设上限。",
+  "Spending caps saved on this device.": "消费上限已保存在此设备上。",
+  "Spending caps": "消费上限",
+  "Warn me before I overspend": "在超支前提醒我",
+  "Saved only on this device. JellySwarm will warn you before a quote crosses these, but never blocks you outright.": "仅保存在此设备上。当报价超出这些限制时，JellySwarm 会提醒你，但绝不会直接阻止你。",
+  "Per-job cap (USDC)": "单次任务上限 (USDC)",
+  "No cap": "无上限",
+  "Daily budget (USDC)": "每日预算 (USDC)",
+  "Save caps": "保存上限",
 };
 
 // Text with numbers or names in it. Each entry is [pattern, replacement]; a function receives the match.

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useAccount, useBalance, useReadContract } from "wagmi";
 import { useAccountModal, useChainModal } from "@rainbow-me/rainbowkit";
 import { erc20Abi } from "viem";
@@ -6,6 +6,52 @@ import { EXPLORER, USDC, elysium } from "../wallet.js";
 import { formatUsdc, short } from "../lib.js";
 import { useToast } from "../Toasts.jsx";
 import { useEnsureWallet } from "../WalletGate.jsx";
+import { getCaps, setCaps } from "../spendingCaps.js";
+
+function SpendingCaps() {
+  const toast = useToast();
+  const initial = getCaps();
+  const [perJob, setPerJob] = useState(initial.perJobCapUsdc ?? "");
+  const [daily, setDaily] = useState(initial.dailyBudgetUsdc ?? "");
+
+  const save = (e) => {
+    e.preventDefault();
+    const perJobCapUsdc = perJob === "" ? null : Number(perJob);
+    const dailyBudgetUsdc = daily === "" ? null : Number(daily);
+    if ((perJobCapUsdc != null && !(perJobCapUsdc > 0)) || (dailyBudgetUsdc != null && !(dailyBudgetUsdc > 0))) {
+      return toast("Caps need to be a positive number, or left blank for no cap.", "warn");
+    }
+    setCaps({ perJobCapUsdc, dailyBudgetUsdc });
+    toast("Spending caps saved on this device.", "success");
+  };
+
+  return (
+    <div className="panel" style={{ marginTop: 18 }}>
+      <span className="eyebrow">Spending caps</span>
+      <h2 style={{ fontSize: 20, margin: "6px 0 4px" }}>Warn me before I overspend</h2>
+      <p className="muted" style={{ marginBottom: 14 }}>
+        Saved only on this device. JellySwarm will warn you before a quote crosses these, but never blocks you outright.
+      </p>
+      <form onSubmit={save} className="field-row">
+        <div>
+          <label className="field-label" htmlFor="per-job-cap">
+            Per-job cap (USDC)
+          </label>
+          <input id="per-job-cap" type="number" min="0" step="0.01" placeholder="No cap" value={perJob} onChange={(e) => setPerJob(e.target.value)} />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="daily-budget">
+            Daily budget (USDC)
+          </label>
+          <input id="daily-budget" type="number" min="0" step="0.01" placeholder="No cap" value={daily} onChange={(e) => setDaily(e.target.value)} />
+        </div>
+      </form>
+      <button className="button primary" type="button" onClick={save} style={{ marginTop: 14 }}>
+        Save caps
+      </button>
+    </div>
+  );
+}
 
 export default function WalletView() {
   const { address, isConnected, chainId } = useAccount();
@@ -25,17 +71,20 @@ export default function WalletView() {
 
   if (!isConnected) {
     return (
-      <div className="panel connect-card">
-        <img src="/media/jelly-cube.png" alt="" />
-        <span className="eyebrow">Wallet</span>
-        <h2>Connect a wallet to pay for jobs.</h2>
-        <p className="muted">
-          Pick any EVM wallet. You'll pay in USDC on Elysium and need a little HYPE for gas. JellySwarm never sees your keys.
-        </p>
-        <button className="button primary" type="button" onClick={() => ensureWallet().catch((e) => toast(e.message, "warn"))}>
-          Connect wallet
-        </button>
-      </div>
+      <>
+        <div className="panel connect-card">
+          <img src="/media/jelly-cube.png" alt="" />
+          <span className="eyebrow">Wallet</span>
+          <h2>Connect a wallet to pay for jobs.</h2>
+          <p className="muted">
+            Pick any EVM wallet. You'll pay in USDC on Elysium and need a little HYPE for gas. JellySwarm never sees your keys.
+          </p>
+          <button className="button primary" type="button" onClick={() => ensureWallet().catch((e) => toast(e.message, "warn"))}>
+            Connect wallet
+          </button>
+        </div>
+        <SpendingCaps />
+      </>
     );
   }
 
@@ -50,6 +99,7 @@ export default function WalletView() {
   const show = (q, fmt) => (q.isLoading ? "…" : q.isError || q.data == null ? "—" : fmt(q.data));
 
   return (
+    <>
     <div className="wallet-grid">
       <div>
         <div className="address-card">
@@ -118,5 +168,7 @@ export default function WalletView() {
         </p>
       </aside>
     </div>
+    <SpendingCaps />
+    </>
   );
 }

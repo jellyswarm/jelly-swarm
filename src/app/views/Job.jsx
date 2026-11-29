@@ -448,14 +448,9 @@ export default function Job() {
           <PaymentBox job={job} saved={saved} paying={paying} checking={checking} onPay={pay} onVerify={verify} />
         )}
         {(job.status === "queued" || job.status === "running") && <RunningBox job={job} n={n} agents={agents} />}
-<<<<<<< Updated upstream
-        {(job.status === "payout_pending" || job.status === "settled") && <><ResultBox job={job} onCopy={copy} /><FollowUpBox job={job} jobId={id} /></>}
-        {(job.status === "failed" || job.status === "settlement_pending" || job.status === "payout_failed") && <FailedBox job={job} id={id} />}
-        {["queued", "running", "completed", "payout_pending", "settlement_pending", "payout_failed", "settled", "failed"].includes(job.status) && <RunReplay jobId={id} live={["queued", "running"].includes(job.status)} />}
-=======
         {(job.status === "payout_pending" || job.status === "settled") && <><ResultBox job={job} onCopy={copy} onRerun={rerun} /><FollowUpBox job={job} jobId={id} /></>}
         {(job.status === "failed" || job.status === "settlement_pending" || job.status === "payout_failed") && <FailedBox job={job} id={id} onRerun={rerun} />}
->>>>>>> Stashed changes
+        {["queued", "running", "completed", "payout_pending", "settlement_pending", "payout_failed", "settled", "failed"].includes(job.status) && <RunReplay jobId={id} live={["queued", "running"].includes(job.status)} />}
       </>
     );
   }

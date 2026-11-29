@@ -4,6 +4,38 @@ import { reveal } from "../motion.js";
 import { Words } from "./Words.jsx";
 
 export const media = (name) => `/media/${name}`;
+export const JELLYSWARM_TOKEN_CA = "0xc7d44017bb55bc5cb7f73de68fac781244a4439c";
+const DEXSCREENER_URL = "https://dexscreener.com/elysium/0xc00fc48308d843cc58cf8294739a0a40dbfd3bd8485d0a9ad06a9a53c521f45c";
+
+export function ContractAddress() {
+  const [copyLabel, setCopyLabel] = useState("Copy address");
+  const copyAddress = async () => {
+    try {
+      await navigator.clipboard.writeText(JELLYSWARM_TOKEN_CA);
+      setCopyLabel("Copied");
+      window.setTimeout(() => setCopyLabel("Copy address"), 1800);
+    } catch {
+      setCopyLabel("Copy unavailable");
+      window.setTimeout(() => setCopyLabel("Copy address"), 1800);
+    }
+  };
+
+  return (
+    <div className="contract-address">
+      <span className="contract-address-label">JellySwarm token · CA</span>
+      <code>{JELLYSWARM_TOKEN_CA}</code>
+      <div className="contract-address-actions">
+        <a className="button contract-button" href={DEXSCREENER_URL} target="_blank" rel="noreferrer">
+          Open in Dexscreener <span aria-hidden="true">↗</span>
+        </a>
+        <button className="button contract-button" type="button" onClick={copyAddress}>
+          {copyLabel}
+        </button>
+      </div>
+      <span className="sr-only" aria-live="polite">{copyLabel === "Copied" ? "Contract address copied" : ""}</span>
+    </div>
+  );
+}
 
 const NAV = [
   ["/swarm", "The swarm"],
@@ -87,6 +119,7 @@ export function SiteFooter({ word = true }) {
           <Link to="/app">Launch app</Link>
         </nav>
       </div>
+      <ContractAddress />
       {word && (
         <div className="footer-word wordmark" aria-hidden="true">
           JellySwarm

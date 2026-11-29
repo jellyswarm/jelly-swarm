@@ -544,6 +544,46 @@ em {
   margin-top: 6px;
 }
 
+.contract-address {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 720px);
+  margin: 12px auto 0;
+  padding: 14px 18px;
+  border: 1px solid rgb(140 240 220 / 0.18);
+  border-radius: 16px;
+  background: rgb(4 19 24 / 0.52);
+  text-align: center;
+}
+
+.contract-address-label {
+  color: var(--mint);
+  font: 800 10px/1.4 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.contract-address code {
+  color: var(--text);
+  font: 700 clamp(11px, 2.3vw, 14px)/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.contract-address-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.contract-address .contract-button {
+  min-height: 38px;
+  padding: 8px 13px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 .horizon-crew {
   position: absolute;
   inset: auto 0 0;
@@ -1151,6 +1191,10 @@ footer {
 
 .footer-top nav a:hover {
   color: var(--text);
+}
+
+footer > .contract-address {
+  margin-top: 28px;
 }
 
 .footer-word {

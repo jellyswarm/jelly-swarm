@@ -44,7 +44,7 @@ let list = [...found.keys()];
 if (process.argv.includes("--missing")) {
   const { default: zh } = await import("../src/i18n/zh.js");
   const keys = new Set(Object.keys(zh.text));
-  list = list.filter((s) => !keys.has(s) && !zh.patterns.some(([re]) => re.test(s.replace(/\{\}/g, "1"))) && !zh.ignore.includes(s));
+  list = list.filter((s) => !keys.has(s) && !zh.patterns.some(([re]) => re.test(s.replace(/\{\}/g, "1"))) && !zh.ignore.includes(s) && !(zh.ignorePatterns || []).some((re) => re.test(s)));
 }
 for (const s of list) console.log(`${found.get(s)}\t${s}`);
 console.error(`${list.length} strings`);

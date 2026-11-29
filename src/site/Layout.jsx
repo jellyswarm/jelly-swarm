@@ -106,7 +106,7 @@ export function SiteHeader() {
 const FOOTER_GROUPS = [
   ["Product", [["/swarm", "The swarm"], ["/how-it-works", "How it works"], ["/system", "The system"], ["/app", "Launch app"]]],
   ["Learn", [["/roadmap", "Roadmap"], ["/whitepaper", "Whitepaper"], ["/proof", "Public proof"]]],
-  ["Developers", [["/stats", "Stats"], ["/sdk", "SDK"]]],
+  ["Developers", [["/docs", "API docs"], ["/sdk", "SDK"], ["/stats", "Stats"]]],
 ];
 
 export function SiteFooter({ word = true }) {

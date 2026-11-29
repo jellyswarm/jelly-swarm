@@ -400,6 +400,22 @@ export default function Job() {
     const amount = job.amountBaseUnits || saved.amount;
     const responseLanguage = job.responseLanguage || saved.responseLanguage || "en";
     const st = STATUS[job.status] || { label: job.status };
+    // Same task, swarm size, format and language; the form opens pre-filled so anything can be changed first.
+    const rerun = () =>
+      navigate("/app/new", {
+        state: {
+          rerunOf: id,
+          prefill: job.task || saved.task || "",
+          agentCount: n || undefined,
+          paymentMode: saved.paymentMode,
+          responseLanguage,
+          ...(job.outputFormat?.type === "table"
+            ? { table: { items: job.outputFormat.items || [], columns: job.outputFormat.columns || [] } }
+            : Array.isArray(job.items) && job.items.length
+              ? { workItems: job.items }
+              : {}),
+        },
+      });
     body = (
       <>
         <div className="job-top">
@@ -432,9 +448,14 @@ export default function Job() {
           <PaymentBox job={job} saved={saved} paying={paying} checking={checking} onPay={pay} onVerify={verify} />
         )}
         {(job.status === "queued" || job.status === "running") && <RunningBox job={job} n={n} agents={agents} />}
+<<<<<<< Updated upstream
         {(job.status === "payout_pending" || job.status === "settled") && <><ResultBox job={job} onCopy={copy} /><FollowUpBox job={job} jobId={id} /></>}
         {(job.status === "failed" || job.status === "settlement_pending" || job.status === "payout_failed") && <FailedBox job={job} id={id} />}
         {["queued", "running", "completed", "payout_pending", "settlement_pending", "payout_failed", "settled", "failed"].includes(job.status) && <RunReplay jobId={id} live={["queued", "running"].includes(job.status)} />}
+=======
+        {(job.status === "payout_pending" || job.status === "settled") && <><ResultBox job={job} onCopy={copy} onRerun={rerun} /><FollowUpBox job={job} jobId={id} /></>}
+        {(job.status === "failed" || job.status === "settlement_pending" || job.status === "payout_failed") && <FailedBox job={job} id={id} onRerun={rerun} />}
+>>>>>>> Stashed changes
       </>
     );
   }
@@ -585,7 +606,7 @@ function RunningBox({ job, n, agents }) {
   );
 }
 
-function ResultBox({ job, onCopy }) {
+function ResultBox({ job, onCopy, onRerun }) {
   const r = job.result || {};
   const findings = Array.isArray(r.agentFindings) ? r.agentFindings : [];
   const confidences = Array.isArray(r.agentConfidences) ? r.agentConfidences : [];
@@ -631,6 +652,9 @@ function ResultBox({ job, onCopy }) {
         )}
         <button className="button small" type="button" onClick={() => onCopy(r.answer || "", t ? "Table copied as Markdown." : "Answer copied.")}>
           {t ? "Copy as Markdown" : "Copy answer"}
+        </button>
+        <button className="button small rerun-btn" type="button" id="rerun-job" onClick={onRerun}>
+          <span aria-hidden="true">↻</span> Run again
         </button>
       </div>
       {findings.length > 0 && (
@@ -845,7 +869,7 @@ function FollowUpBox({ job, jobId }) {
   );
 }
 
-function FailedBox({ job, id }) {
+function FailedBox({ job, id, onRerun }) {
   const share = Number(job.settlementShareBps || 0);
   const refunding = job.status === "settlement_pending";
   const payoutFailed = job.status === "payout_failed";
@@ -880,6 +904,11 @@ function FailedBox({ job, id }) {
           </div>
         )}
       </dl>
+      <div className="actions">
+        <button className="button small rerun-btn" type="button" id="rerun-job" onClick={onRerun}>
+          <span aria-hidden="true">↻</span> Try again with a new job
+        </button>
+      </div>
       <p className="fine left">Keep this job ID if you contact the team: {id}</p>
     </div>
   );

@@ -2386,3 +2386,23 @@ html.touring {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* ───────── Rerun ───────── */
+
+.rerun-btn span {
+  display: inline-block;
+  transition: transform 0.5s var(--ease-out, ease);
+}
+
+.rerun-btn:hover span {
+  transform: rotate(-180deg);
+}
+
+.rerun-note {
+  margin-bottom: 20px;
+}
+
+.rerun-note a {
+  color: inherit;
+  font-family: var(--mono);
+}

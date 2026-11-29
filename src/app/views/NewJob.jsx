@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { ApiError, MAX_AGENTS, PRICE_PER_AGENT, api, formatUsdc, saveJob } from "../lib.js";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ApiError, MAX_AGENTS, PRICE_PER_AGENT, api, formatUsdc, saveJob, short } from "../lib.js";
 import { getCaps, todaysSpendBaseUnits, usdcToBaseUnits } from "../spendingCaps.js";
 import { useToast } from "../Toasts.jsx";
 import { useEnsureWallet } from "../WalletGate.jsx";
@@ -52,8 +52,8 @@ export default function NewJob() {
       return "";
     }
   });
-  const [countText, setCountText] = useState("12");
-  const [mode, setMode] = useState("x402");
+  const [countText, setCountText] = useState(() => String(clamp(Number(state?.agentCount) || 12)));
+  const [mode, setMode] = useState(state?.paymentMode === "direct" ? "direct" : "x402");
   const [responseLanguage, setResponseLanguage] = useState(state?.responseLanguage || "en");
   const [format, setFormat] = useState(state?.table ? "table" : state?.workItems ? "items" : "answer");
   const [itemsText, setItemsText] = useState(() => (state?.table?.items || []).join("\n"));
@@ -149,6 +149,15 @@ export default function NewJob() {
     <div className="new-grid">
       <div className="panel composer">
         <form onSubmit={submit} noValidate>
+          {state?.rerunOf && (
+            <div className="notice info rerun-note">
+              <strong>Running a past job again.</strong> The task and settings are filled in from{" "}
+              <Link to={`/app/job/${state.rerunOf}`} translate="no">
+                {short(state.rerunOf, 6, 4)}
+              </Link>
+              . Change anything you like, then get a new quote.
+            </div>
+          )}
           <span className="field-label" id="format-label">
             What you get back
           </span>

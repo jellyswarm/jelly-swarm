@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import { SectionHead, SitePage, CtaBand } from "./Layout.jsx";
 
 const JS_SNIPPET = `import { createWalletClient, createPublicClient, http, parseAbi } from "viem";
@@ -137,7 +138,7 @@ while True:
 print(job.get("result", {}).get("answer") or job.get("errorCode"))
 `;
 
-function CodeBlock({ code, name }) {
+export function CodeBlock({ code, name }) {
   const [label, setLabel] = useState("Copy");
   const copy = async () => {
     try {
@@ -192,7 +193,7 @@ export default function Sdk() {
           </div>
           <CodeBlock code={lang === "js" ? JS_SNIPPET : PY_SNIPPET} name={lang === "js" ? "quote-and-pay.js" : "quote_and_pay.py"} />
           <p className="muted" style={{ marginTop: 18 }}>
-            No API key needed, this goes through the same public proxy the web app uses. Fund your wallet with USDC and a
+            Every endpoint, field and error is in the <Link to="/docs">API docs</Link>. No API key needed, this goes through the same public proxy the web app uses. Fund your wallet with USDC and a
             little HYPE for gas on Elysium.
           </p>
         </div>

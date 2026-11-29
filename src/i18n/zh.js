@@ -666,6 +666,13 @@ const text = {
   "Every endpoint, field and error is in the": "所有接口、字段和错误都在",
   SDK: "SDK",
 
+  // ── App: rerun
+  "Run again": "再次运行",
+  "Try again with a new job": "用新任务再试一次",
+  "Running a past job again.": "正在重新运行之前的任务。",
+  "The task and settings are filled in from": "任务描述和设置已从以下任务填入：",
+  ". Change anything you like, then get a new quote.": "。可随意修改，然后获取新的报价。",
+
   // ── App: sign in to sync
   "Spending caps saved to your wallet. They'll follow you to every device you sign in on.": "支出上限已保存到你的钱包，会同步到你登录的每台设备。",
   "Saved on this device. We couldn't save them to your wallet right now.": "已保存在此设备上。暂时无法保存到你的钱包。",

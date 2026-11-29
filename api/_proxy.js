@@ -7,6 +7,7 @@ import { isIP } from "node:net";
 const JOB_ID = "(?:0x)?[0-9a-fA-F]{64}";
 const JOB_PAYMENT = new RegExp(`^/jobs/${JOB_ID}/payment$`);
 const JOB_READ = new RegExp(`^/jobs/${JOB_ID}(?:/agents)?$`);
+const JOB_FOLLOWUPS = new RegExp(`^/jobs/${JOB_ID}/followups$`);
 const ADMIN_JOB = new RegExp(`^/admin/jobs/${JOB_ID}$`);
 const ADMIN_SETTLEMENT_DATA = new RegExp(`^/admin/jobs/${JOB_ID}/settlement/typed-data$`);
 const ADMIN_SETTLEMENT = new RegExp(`^/admin/jobs/${JOB_ID}/settlement$`);
@@ -35,6 +36,7 @@ export function isAllowed(method, path) {
   if (method === "POST" && path === "/jobs/history") return true;
   if (method === "POST" && path === "/jobs/settings") return true;
   if (method === "POST" && JOB_PAYMENT.test(path)) return true;
+  if ((method === "GET" || method === "POST") && JOB_FOLLOWUPS.test(path)) return true;
   if (method === "GET" && JOB_READ.test(path)) return true;
   if (method === "GET" && path === "/stats") return true;
   if (method === "GET" && path === "/.well-known/x402") return true;

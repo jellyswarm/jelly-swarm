@@ -1679,6 +1679,79 @@ textarea[aria-invalid="true"] {
   color: #ff9b9b;
 }
 
+.followup-box {
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: rgb(4 19 23 / 0.42);
+}
+
+.followup-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.followup-heading h3 {
+  margin: 0 0 6px;
+}
+
+.followup-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.followup-heading > span {
+  flex: none;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--mint);
+  font-size: 12px;
+}
+
+.followup-box textarea {
+  min-height: 92px;
+}
+
+.followup-thread {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.followup-thread article {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.025);
+}
+
+.followup-thread h4 {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.followup-thread .answer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+@media (max-width: 560px) {
+  .followup-box {
+    padding: 16px;
+  }
+}
+
 .findings details p {
   margin: 0;
   padding: 0 16px 16px;

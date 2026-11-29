@@ -61,6 +61,12 @@ app.use(async (req, res, next) => {
   } else if (req.method === "POST" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}\/payment$/.test(req.path)) {
     scope = "payment";
     limit = 30;
+  } else if (req.method === "POST" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}\/followups$/.test(req.path)) {
+    scope = "followup";
+    limit = 10;
+  } else if (req.method === "GET" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}\/followups$/.test(req.path)) {
+    scope = "followup-read";
+    limit = 120;
   } else if (req.method === "GET" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}(?:\/agents)?$/.test(req.path)) {
     scope = "read";
     limit = 240;

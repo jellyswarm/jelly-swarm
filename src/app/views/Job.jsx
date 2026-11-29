@@ -1,7 +1,7 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getAccount, getBalance, readContract, signTypedData, waitForTransactionReceipt, writeContract } from "wagmi/actions";
-import { erc20Abi } from "viem";
+import { erc20Abi, keccak256, toBytes } from "viem";
 import { ApiError, ERRORS, JOB_ID, LIVE, STATUS, api, clip, formatUsdc, saveJob, short, sleep, storedJob, useJobs } from "../lib.js";
 import { EXPLORER, USDC, config, elysium } from "../wallet.js";
 import { t as tr } from "../../i18n.js";
@@ -10,6 +10,15 @@ import { useEnsureWallet } from "../WalletGate.jsx";
 import { BusyButton, EmptyState, StatePill } from "./parts.jsx";
 
 const POLL_MS = 2500;
+const FOLLOW_UP_TYPES = {
+  FollowUpQuestion: [
+    { name: "jobId", type: "bytes32" },
+    { name: "client", type: "address" },
+    { name: "questionHash", type: "bytes32" },
+    { name: "nonce", type: "bytes32" },
+    { name: "deadline", type: "uint256" },
+  ],
+};
 const STAGES = ["Quote", "Payment", "Agents", "Answer", "Settled"];
 // d = done, n = now, b = failed, "" = not reached.
 const RAIL = {
@@ -423,7 +432,7 @@ export default function Job() {
           <PaymentBox job={job} saved={saved} paying={paying} checking={checking} onPay={pay} onVerify={verify} />
         )}
         {(job.status === "queued" || job.status === "running") && <RunningBox job={job} n={n} agents={agents} />}
-        {(job.status === "payout_pending" || job.status === "settled") && <ResultBox job={job} onCopy={copy} />}
+        {(job.status === "payout_pending" || job.status === "settled") && <><ResultBox job={job} onCopy={copy} /><FollowUpBox job={job} jobId={id} /></>}
         {(job.status === "failed" || job.status === "settlement_pending" || job.status === "payout_failed") && <FailedBox job={job} id={id} />}
       </>
     );
@@ -668,6 +677,108 @@ function ConfidenceBadge({ confidence }) {
     low: tr("Low confidence · review"),
   }[confidence];
   return <span className={`confidence-badge confidence-${confidence}`} aria-label={label}>{label}</span>;
+}
+
+function FollowUpBox({ job, jobId }) {
+  const toast = useToast();
+  const ensureWallet = useEnsureWallet();
+  const [question, setQuestion] = useState("");
+  const [followups, setFollowups] = useState([]);
+  const [remaining, setRemaining] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const clientAddress = job.clientAddress;
+
+  useEffect(() => {
+    let alive = true;
+    api(`/jobs/${jobId}/followups`).then((res) => {
+      if (!alive || !res.ok) return;
+      setFollowups(Array.isArray(res.data.followups) ? res.data.followups : []);
+      setRemaining(Number.isInteger(res.data.remaining) ? res.data.remaining : 10);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [jobId]);
+
+  async function submit(event) {
+    event.preventDefault();
+    const ask = question.replace(/\s+/g, " ").trim();
+    if (!ask || ask.length > 2_000) return toast("Enter a follow-up question under 2,000 characters.", "warn");
+    if (remaining <= 0) return toast("This job has used its 10 follow-up questions.", "warn");
+    if (!clientAddress) return toast("The original job wallet could not be identified.", "error");
+
+    setBusy(true);
+    const progress = toast("Sign a gas-free request with the wallet that paid for this job…", "progress");
+    try {
+      const wallet = await ensureWallet();
+      if (wallet.toLowerCase() !== clientAddress.toLowerCase()) throw new Error(tr(`Switch to the wallet that paid for this job (${short(clientAddress)}).`));
+      const nonce = `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+      const deadline = Math.floor(Date.now() / 1000) + 300;
+      progress.update("Sign your follow-up request…", "progress");
+      const signature = await signTypedData(config, {
+        account: wallet,
+        domain: { name: "JellySwarmFollowUp", version: "1", chainId: elysium.id },
+        types: FOLLOW_UP_TYPES,
+        primaryType: "FollowUpQuestion",
+        message: {
+          jobId,
+          client: wallet,
+          questionHash: keccak256(toBytes(ask)),
+          nonce,
+          deadline: BigInt(deadline),
+        },
+      });
+      progress.update("Asking about the saved swarm findings…", "progress");
+      const res = await api(`/jobs/${jobId}/followups`, {
+        method: "POST",
+        body: { client: wallet, question: ask, nonce, deadline, signature },
+      });
+      if (!res.ok) {
+        const messages = {
+          follow_up_limit_reached: "This job has used its 10 follow-up questions.",
+          follow_up_generation_failed: "Couldn't generate a follow-up answer. Try again with a new question.",
+          follow_up_wallet_mismatch: "Connect the wallet that paid for this job.",
+        };
+        throw new Error(messages[res.data?.error] || "Couldn't submit your follow-up question.");
+      }
+      setFollowups((current) => [...current, res.data.followup]);
+      setRemaining(Number.isInteger(res.data.remaining) ? res.data.remaining : Math.max(0, remaining - 1));
+      setQuestion("");
+      progress.update("Follow-up answer ready.", "success");
+    } catch (error) {
+      progress.update(error.message || "Couldn't submit your follow-up question.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="followup-box" aria-labelledby="followup-title">
+      <div className="followup-heading">
+        <div>
+          <h3 id="followup-title">Ask about this swarm</h3>
+          <p>Follow-ups use the saved answer and findings. No agents are rerun; no new job payment is needed. Up to 10 per job.</p>
+        </div>
+        <span>{remaining} {tr("left")}</span>
+      </div>
+      <form onSubmit={submit}>
+        <label className="field-label" htmlFor="job-follow-up">Your question</label>
+        <textarea id="job-follow-up" rows={3} maxLength={2_000} value={question} disabled={busy || remaining <= 0} onChange={(event) => setQuestion(event.target.value)} placeholder="Can you explain the low-confidence finding?" />
+        <div className="field-hint"><span>Answers use this job's original response language.</span><span>{question.length.toLocaleString()} / 2,000</span></div>
+        <BusyButton className="button primary" type="submit" busy={busy} busyLabel="Answering…" disabled={!question.trim() || remaining <= 0}>
+          Ask follow-up <span aria-hidden="true">→</span>
+        </BusyButton>
+      </form>
+      {followups.length > 0 && (
+        <div className="followup-thread">
+          {followups.map((turn) => (
+            <article key={turn.id}>
+              <h4>{turn.question}</h4>
+              <div className="answer" translate="no"><Markdown text={turn.answer} /></div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }
 
 function FailedBox({ job, id }) {

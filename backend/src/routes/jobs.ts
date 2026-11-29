@@ -1,13 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { Router, type Response } from "express";
-import { parseUnits, recoverTypedDataAddress, type Address, type Hash } from "viem";
+import { keccak256, parseUnits, recoverTypedDataAddress, toBytes, type Address, type Hash } from "viem";
 import { pool } from "../db";
 import { assertPaymentReadiness, getChainClient, getChainConfig, getEscrowGasStatus, getEscrowUsdcBalance, getPaymentConfig, paymentClaimTypes, verifyFundingReceipt } from "../services/chain";
 import { executeRefundPayout } from "../services/settlements";
-import { runJobAgents } from "../services/agents";
+import { answerFollowUp, runJobAgents } from "../services/agents";
 import { parseTableSpec } from "../services/table-mode";
 import { JOB_REQUEST_SCHEMA, bazaarExtension, serviceResource } from "../services/discovery";
 import { parseResponseLanguage } from "../services/response-language";
+import { FOLLOW_UP_LIMIT, FOLLOW_UP_LIFETIME_SECONDS, followUpDomain, followUpTypes, parseFollowUpSubmission } from "../services/followups";
 import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest, parseWalletSettings } from "../services/history";
 
 export const jobsRouter = Router();
@@ -431,6 +432,131 @@ jobsRouter.get("/:id/agents", async (req, res) => {
     [id.toLowerCase()],
   );
   return res.json({ agents: result.rows });
+});
+
+jobsRouter.get("/:id/followups", async (req, res) => {
+  const id = req.params.id.replace(/^0x/, "");
+  if (!/^[\da-f]{64}$/i.test(id)) return res.status(400).json({ error: "invalid_job_id" });
+  const [jobResult, followUpsResult, countResult] = await Promise.all([
+    pool.query<{ id: string }>("SELECT id FROM swarm_jobs WHERE id = $1", [id.toLowerCase()]),
+    pool.query(
+      `SELECT id, question, answer, created_at AS "createdAt"
+       FROM swarm_job_followups WHERE job_id = $1 AND status = 'completed' ORDER BY created_at, id`,
+      [id.toLowerCase()],
+    ),
+    pool.query<{ count: number }>("SELECT count(*)::int AS count FROM swarm_job_followups WHERE job_id = $1 AND (status = 'completed' OR (status = 'running' AND updated_at > now() - interval '10 minutes'))", [id.toLowerCase()]),
+  ]);
+  if (!jobResult.rows[0]) return res.status(404).json({ error: "job_not_found" });
+  return res.json({ followups: followUpsResult.rows, maximum: FOLLOW_UP_LIMIT, remaining: Math.max(0, FOLLOW_UP_LIMIT - (countResult.rows[0]?.count ?? 0)) });
+});
+
+jobsRouter.post("/:id/followups", async (req, res) => {
+  const id = req.params.id.replace(/^0x/, "");
+  if (!/^[\da-f]{64}$/i.test(id)) return res.status(400).json({ error: "invalid_job_id" });
+  const submission = parseFollowUpSubmission(req.body);
+  if ("error" in submission) return res.status(400).json({ error: submission.error });
+  const now = Math.floor(Date.now() / 1000);
+  if (submission.deadline <= now || submission.deadline > now + FOLLOW_UP_LIFETIME_SECONDS) {
+    return res.status(403).json({ error: "follow_up_signature_expired" });
+  }
+
+  const found = await pool.query<{
+    client_address: string;
+    status: string;
+    result: { answer?: string; agentFindings?: unknown[]; agentConfidences?: unknown[] } | null;
+    response_language: "en" | "zh-CN";
+  }>("SELECT client_address, status, result, response_language FROM swarm_jobs WHERE id = $1", [id.toLowerCase()]);
+  const job = found.rows[0];
+  if (!job) return res.status(404).json({ error: "job_not_found" });
+  if (job.status !== "payout_pending" && job.status !== "settled") return res.status(409).json({ error: "job_not_ready_for_follow_up" });
+  const originalAnswer = job.result?.answer;
+  if (typeof originalAnswer !== "string" || !originalAnswer) return res.status(409).json({ error: "job_result_unavailable" });
+  if (job.client_address.toLowerCase() !== submission.client.toLowerCase()) return res.status(403).json({ error: "follow_up_wallet_mismatch" });
+
+  let recovered: string;
+  try {
+    recovered = await recoverTypedDataAddress({
+      domain: followUpDomain(getChainConfig().id),
+      types: followUpTypes,
+      primaryType: "FollowUpQuestion",
+      message: {
+        jobId: `0x${id}` as Hash,
+        client: submission.client as Address,
+        questionHash: keccak256(toBytes(submission.question)),
+        nonce: submission.nonce as Hash,
+        deadline: BigInt(submission.deadline),
+      },
+      signature: submission.signature as Hash,
+    });
+  } catch {
+    return res.status(400).json({ error: "invalid_follow_up_signature" });
+  }
+  if (recovered.toLowerCase() !== job.client_address.toLowerCase()) return res.status(403).json({ error: "invalid_follow_up_signature" });
+
+  const nonce = submission.nonce.slice(2).toLowerCase();
+  const connection = await pool.connect();
+  try {
+    await connection.query("BEGIN");
+    await connection.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`jellyswarm:followups:${id.toLowerCase()}`]);
+    await connection.query(
+      `UPDATE swarm_job_followups SET status = 'failed', updated_at = now()
+       WHERE job_id = $1 AND status = 'running' AND updated_at < now() - interval '10 minutes'`,
+      [id.toLowerCase()],
+    );
+    const count = await connection.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM swarm_job_followups WHERE job_id = $1 AND status IN ('running', 'completed')",
+      [id.toLowerCase()],
+    );
+    if ((count.rows[0]?.count ?? 0) >= FOLLOW_UP_LIMIT) {
+      await connection.query("ROLLBACK");
+      return res.status(429).json({ error: "follow_up_limit_reached", maximum: FOLLOW_UP_LIMIT });
+    }
+    await connection.query(
+      `INSERT INTO swarm_job_followups (job_id, nonce, client_address, question, status)
+       VALUES ($1, $2, $3, $4, 'running')`,
+      [id.toLowerCase(), nonce, submission.client.toLowerCase(), submission.question],
+    );
+    await connection.query("COMMIT");
+  } catch (error) {
+    await connection.query("ROLLBACK").catch(() => {});
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      return res.status(409).json({ error: "follow_up_nonce_already_used" });
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  const previous = await pool.query<{ question: string; answer: string }>(
+    `SELECT question, answer FROM swarm_job_followups
+     WHERE job_id = $1 AND status = 'completed' ORDER BY created_at, id`,
+    [id.toLowerCase()],
+  );
+  let answer: string;
+  try {
+    const result = job.result ?? {};
+    answer = await answerFollowUp({
+      question: submission.question,
+      language: job.response_language,
+      originalAnswer,
+      agentFindings: Array.isArray(result.agentFindings) ? result.agentFindings.map((value) => typeof value === "string" ? value : null) : [],
+      agentConfidences: Array.isArray(result.agentConfidences) ? result.agentConfidences.map((value) => value === "high" || value === "medium" || value === "low" ? value : null) : [],
+      priorFollowUps: previous.rows,
+    });
+  } catch {
+    await pool.query("UPDATE swarm_job_followups SET status = 'failed', updated_at = now() WHERE job_id = $1 AND nonce = $2", [id.toLowerCase(), nonce]);
+    return res.status(502).json({ error: "follow_up_generation_failed" });
+  }
+  const stored = await pool.query<{ id: number; created_at: Date }>(
+    `UPDATE swarm_job_followups SET answer = $3, status = 'completed', updated_at = now()
+     WHERE job_id = $1 AND nonce = $2 RETURNING id, created_at`,
+    [id.toLowerCase(), nonce, answer.slice(0, 20_000)],
+  );
+  const updatedCount = await pool.query<{ count: number }>(
+    "SELECT count(*)::int AS count FROM swarm_job_followups WHERE job_id = $1 AND status IN ('running', 'completed')",
+    [id.toLowerCase()],
+  );
+  return res.status(201).json({ followup: { id: stored.rows[0].id, question: submission.question, answer: answer.slice(0, 20_000), createdAt: stored.rows[0].created_at }, remaining: Math.max(0, FOLLOW_UP_LIMIT - (updatedCount.rows[0]?.count ?? 0)) });
 });
 
 jobsRouter.get("/:id/settlement/typed-data", async (req, res) => {

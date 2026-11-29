@@ -12,6 +12,7 @@ const PRESETS = [5, 12, 50, 120, 247];
 const clamp = (n) => Math.min(MAX_AGENTS, Math.max(1, Math.round(n) || 1));
 const MAX_ITEMS = 40;
 const MAX_COLUMNS = 8;
+const MAX_WORK_ITEMS = 247;
 const lines = (s) => s.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
 const cols = (s) => s.split(/[,\n]/).map((v) => v.trim()).filter(Boolean);
 const dupes = (list) => new Set(list.map((v) => v.toLowerCase())).size !== list.length;
@@ -26,6 +27,14 @@ function tableProblem(items, columns) {
   if (columns.length > MAX_COLUMNS) return `Use up to ${MAX_COLUMNS} columns.`;
   if (columns.some((v) => v.length > 60)) return "Keep each column name under 60 characters.";
   if (dupes(columns)) return "Each column needs a different name.";
+  return "";
+}
+
+function workItemsProblem(items) {
+  if (!items.length) return "Add at least one item, one per line.";
+  if (items.length > MAX_WORK_ITEMS) return `Use up to ${MAX_WORK_ITEMS} items.`;
+  if (items.some((item) => item.length > 2_000)) return "Keep each item under 2,000 characters.";
+  if (items.reduce((total, item) => total + item.length, 0) > 12_000) return "Keep the full item list under 12,000 characters.";
   return "";
 }
 
@@ -45,15 +54,19 @@ export default function NewJob() {
   });
   const [countText, setCountText] = useState("12");
   const [mode, setMode] = useState("x402");
-  const [format, setFormat] = useState(state?.table ? "table" : "answer");
+  const [format, setFormat] = useState(state?.table ? "table" : state?.workItems ? "items" : "answer");
   const [itemsText, setItemsText] = useState(() => (state?.table?.items || []).join("\n"));
   const [columnsText, setColumnsText] = useState(() => (state?.table?.columns || []).join(", "));
+  const [workItemsText, setWorkItemsText] = useState(() => (state?.workItems || []).join("\n"));
   const items = lines(itemsText);
   const columns = cols(columnsText);
   const isTable = format === "table";
+  const isItems = format === "items";
+  const workItems = lines(workItemsText);
+  const workItemsError = workItemsProblem(workItems);
   const [busy, setBusy] = useState(false);
   const [capAck, setCapAck] = useState(false);
-  const agents = clamp(Number(countText));
+  const agents = isItems ? workItems.length : clamp(Number(countText));
   const estimatedTotal = PRICE_PER_AGENT * BigInt(agents);
   const caps = getCaps();
   const overPerJob = caps.perJobCapUsdc != null && estimatedTotal > usdcToBaseUnits(caps.perJobCapUsdc);
@@ -87,16 +100,16 @@ export default function NewJob() {
       taskRef.current?.focus();
       return toast("Your task needs between 3 and 12,000 characters.", "warn");
     }
-    const problem = isTable ? tableProblem(items, columns) : "";
+    const problem = isTable ? tableProblem(items, columns) : isItems ? workItemsProblem(workItems) : "";
     if (problem) return toast(problem, "warn");
     if (overCap && !capAck) return toast("Check the box to confirm you want to go over your spending cap.", "warn");
-    setAgents(agents);
+    if (!isItems) setAgents(agents);
     setBusy(true);
     const progress = toast("Choose a wallet to continue…", "progress");
     try {
       const address = await ensureWallet();
       progress.update("Pricing your swarm…", "progress");
-      const res = await api("/jobs", { method: "POST", body: { task: text, agentCount: agents, clientAddress: address, paymentMode: mode, ...(isTable ? { table: { items, columns } } : {}) } });
+      const res = await api("/jobs", { method: "POST", body: { task: text, agentCount: agents, clientAddress: address, paymentMode: mode, ...(isTable ? { table: { items, columns } } : isItems ? { items: workItems } : {}) } });
       if (res.status !== 402 && res.status !== 201) throw new ApiError(res.status, res.data);
       const q = res.data;
       const accept = q.payment?.accepts?.[0];
@@ -112,6 +125,8 @@ export default function NewJob() {
         paymentClaim: q.paymentClaim,
         clientAddress: (accept.extra?.clientAddress || address).toLowerCase(),
         paymentMode: q.paymentMode || mode,
+        workMode: q.workMode,
+        items: isItems ? workItems : undefined,
         format: isTable ? "table" : undefined,
         status: "payment_pending",
       });
@@ -138,6 +153,7 @@ export default function NewJob() {
           <div className="segmented format-switch" role="radiogroup" aria-labelledby="format-label">
             {[
               ["answer", "Written answer"],
+              ["items", "One per item"],
               ["table", "Table"],
             ].map(([value, label]) => (
               <button type="button" role="radio" key={value} aria-checked={format === value} onClick={() => setFormat(value)}>
@@ -147,7 +163,7 @@ export default function NewJob() {
           </div>
 
           <label className="field-label" htmlFor="task">
-            {isTable ? "What should the agents look up?" : "Your task"}
+            {isTable ? "What should the agents look up?" : isItems ? "Shared instructions" : "Your task"}
           </label>
           <textarea
             id="task"
@@ -157,10 +173,12 @@ export default function NewJob() {
             aria-invalid={bad}
             value={task}
             onChange={(e) => setTask(e.target.value)}
-            rows={isTable ? 3 : 7}
+            rows={isTable || isItems ? 3 : 7}
             placeholder={
               isTable
                 ? "Research these Layer 2 networks as of today."
+                : isItems
+                ? "Research each assigned item and report the key facts."
                 : "Compare the three most-used bridges to Elysium and recommend one, with reasons."
             }
           />
@@ -168,6 +186,30 @@ export default function NewJob() {
             <span className={bad ? "bad" : ""}>{bad ? "Use 3 to 12,000 characters." : "3 to 12,000 characters."}</span>
             <span>{task.length.toLocaleString()} / 12,000</span>
           </div>
+
+          {isItems && (
+            <div className="item-setup">
+              <label className="field-label" htmlFor="work-items">
+                Items <small>one per line · one agent each</small>
+              </label>
+              <textarea
+                id="work-items"
+                rows={6}
+                maxLength={24_000}
+                aria-invalid={workItemsText.trim().length > 0 && Boolean(workItemsError)}
+                value={workItemsText}
+                onChange={(e) => setWorkItemsText(e.target.value)}
+                placeholder={"Elysium\nArbitrum\nOptimism"}
+              />
+              <div className="field-hint">
+                <span className={workItems.length > 0 && workItemsError ? "bad" : ""}>
+                  {workItems.length > 0 && workItemsError ? workItemsError : `Up to ${MAX_WORK_ITEMS} items, 2,000 characters each.`}
+                </span>
+                <span>{workItems.length} items · {workItemsText.length.toLocaleString()} characters</span>
+              </div>
+              <p className="field-note">The agent count follows your list. Each agent sees the shared instructions and its own item.</p>
+            </div>
+          )}
 
           {isTable && (
             <div className="table-setup">
@@ -236,32 +278,41 @@ export default function NewJob() {
               <label className="field-label" htmlFor="agent-count">
                 Agents
               </label>
-              <div className="stepper">
-                <button type="button" aria-label="Fewer agents" onClick={() => setAgents(agents - 1)}>
-                  −
-                </button>
-                <input
-                  id="agent-count"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  max="247"
-                  value={countText}
-                  onChange={(e) => setCountText(e.target.value)}
-                  onBlur={() => setAgents(Number(countText))}
-                />
-                <button type="button" aria-label="More agents" onClick={() => setAgents(agents + 1)}>
-                  +
-                </button>
-              </div>
-              <input className="range" type="range" min="1" max="247" value={agents} aria-label="Agents" onChange={(e) => setAgents(Number(e.target.value))} />
-              <div className="presets" role="group" aria-label="Swarm size presets">
-                {PRESETS.map((p) => (
-                  <button type="button" key={p} aria-pressed={agents === p} onClick={() => setAgents(p)}>
-                    {p}
-                  </button>
-                ))}
-              </div>
+              {isItems ? (
+                <output id="agent-count" className="assignment-count" aria-label="Agents">
+                  <strong>{agents}</strong>
+                  <span>One agent per item</span>
+                </output>
+              ) : (
+                <>
+                  <div className="stepper">
+                    <button type="button" aria-label="Fewer agents" onClick={() => setAgents(agents - 1)}>
+                      −
+                    </button>
+                    <input
+                      id="agent-count"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="247"
+                      value={countText}
+                      onChange={(e) => setCountText(e.target.value)}
+                      onBlur={() => setAgents(Number(countText))}
+                    />
+                    <button type="button" aria-label="More agents" onClick={() => setAgents(agents + 1)}>
+                      +
+                    </button>
+                  </div>
+                  <input className="range" type="range" min="1" max="247" value={agents} aria-label="Agents" onChange={(e) => setAgents(Number(e.target.value))} />
+                  <div className="presets" role="group" aria-label="Swarm size presets">
+                    {PRESETS.map((p) => (
+                      <button type="button" key={p} aria-pressed={agents === p} onClick={() => setAgents(p)}>
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
             <div>
               <span className="field-label" id="mode-label">
@@ -329,7 +380,7 @@ export default function NewJob() {
           </div>
           <div>
             <dt>Format</dt>
-            <dd>{isTable ? `Table · ${items.length || 0} × ${columns.length || 0}` : "Written answer"}</dd>
+            <dd>{isTable ? `Table · ${items.length || 0} × ${columns.length || 0}` : isItems ? `One per item · ${workItems.length}` : "Written answer"}</dd>
           </div>
           <div>
             <dt>Network</dt>

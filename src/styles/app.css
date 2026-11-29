@@ -1366,8 +1366,15 @@ textarea[aria-invalid="true"] {
 /* ───────── Table mode ───────── */
 
 .format-switch {
-  max-width: 340px;
+  max-width: 480px;
   margin-bottom: 22px;
+}
+
+@media (max-width: 460px) {
+  .format-switch button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
 }
 
 .field-label small {
@@ -1386,6 +1393,35 @@ textarea[aria-invalid="true"] {
 
 .table-setup textarea {
   min-height: 150px;
+}
+
+.item-setup {
+  margin: 8px 0 18px;
+}
+
+.item-setup textarea {
+  min-height: 140px;
+}
+
+.assignment-count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: rgb(4 19 23 / 0.7);
+}
+
+.assignment-count strong {
+  color: var(--mint);
+  font: 900 22px/1 var(--display);
+}
+
+.assignment-count span {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .table-setup input {
@@ -1551,6 +1587,32 @@ textarea[aria-invalid="true"] {
   margin-left: 8px;
   font: 700 11px/1 var(--mono);
   color: var(--faint);
+}
+
+.findings summary .finding-assignment {
+  display: inline-block;
+  max-width: min(56vw, 480px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.running-assignments {
+  max-height: 180px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+}
+
+.running-assignments p {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.running-assignments b {
+  color: var(--text);
 }
 
 .findings details p {

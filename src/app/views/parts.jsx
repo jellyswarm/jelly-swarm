@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { JELLIES, STATUS, formatUsdc, short } from "../lib.js";
+import { t } from "../../i18n.js";
 
 export function StatePill({ status, raw = false }) {
   const st = STATUS[status] || { label: status || "Unknown", tone: "" };
@@ -19,7 +20,7 @@ export function JobRows({ jobs }) {
         <img src={`/media/${JELLIES[i % JELLIES.length]}`} alt="" />
       </span>
       <span className="row-main">
-        <p>{j.task || "Untitled job"}</p>
+        <p translate="no">{j.task || t("Untitled job")}</p>
         <small>
           {j.agentCount ? `${j.agentCount} agents · ` : ""}
           {new Date(j.createdAt || Date.now()).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · {short(j.jobId, 6, 4)}

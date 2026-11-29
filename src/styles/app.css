@@ -1968,3 +1968,13 @@ textarea[aria-invalid="true"] {
 html.touring {
   overflow: hidden auto;
 }
+
+@media (max-width: 520px) {
+  .top-actions .lang-toggle {
+    padding: 0 10px;
+  }
+
+  .top-actions .lang-globe {
+    display: none;
+  }
+}

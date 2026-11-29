@@ -4,6 +4,7 @@ import { getAccount, getBalance, readContract, signTypedData, waitForTransaction
 import { erc20Abi } from "viem";
 import { ApiError, ERRORS, JOB_ID, LIVE, STATUS, api, clip, formatUsdc, saveJob, short, sleep, storedJob, useJobs } from "../lib.js";
 import { EXPLORER, USDC, config, elysium } from "../wallet.js";
+import { t as tr } from "../../i18n.js";
 import { useToast } from "../Toasts.jsx";
 import { useEnsureWallet } from "../WalletGate.jsx";
 import { BusyButton, EmptyState, StatePill } from "./parts.jsx";
@@ -71,7 +72,7 @@ function download(name, text) {
 
 function DataTable({ head, rows, inline }) {
   return (
-    <div className="data-table" tabIndex={0} role="region" aria-label="Answer table">
+    <div className="data-table" tabIndex={0} role="region" aria-label="Answer table" translate="no">
       <table>
         <thead>
           <tr>
@@ -398,7 +399,7 @@ export default function Job() {
               {amount ? ` · ${formatUsdc(amount)} USDC` : ""}
             </span>
             <h2>{st.label}</h2>
-            <span className="job-id">
+            <span className="job-id" translate="no">
               {short(id, 10, 8)}
               <button className="copy-btn" type="button" onClick={() => copy(id, "Job ID copied.")}>
                 Copy ID
@@ -409,7 +410,7 @@ export default function Job() {
         </div>
         <Timeline status={job.status} />
         {(saved.task || job.task) && (
-          <p className="muted" style={{ marginBottom: 18 }}>
+          <p className="muted" style={{ marginBottom: 18 }} translate="no">
             “{clip(saved.task || job.task, 220)}”
           </p>
         )}
@@ -561,7 +562,7 @@ function ResultBox({ job, onCopy }) {
   const r = job.result || {};
   const findings = Array.isArray(r.agentFindings) ? r.agentFindings : [];
   const t = r.table && Array.isArray(r.table.columns) && Array.isArray(r.table.rows) ? r.table : null;
-  const head = t ? ["Item", ...t.columns] : [];
+  const head = t ? [tr("Item"), ...t.columns] : [];
   const rows = t ? t.rows.map((row) => [row.item, ...(row.cells || [])]) : [];
   const unknown = rows.reduce((sum, row) => sum + row.slice(1).filter((c) => /^unknown$/i.test(String(c).trim())).length, 0);
   return (
@@ -572,8 +573,8 @@ function ResultBox({ job, onCopy }) {
         </div>
       )}
       {t ? (
-        <div className="answer table-answer">
-          <div className="table-meta">
+        <div className="answer table-answer" translate="no">
+          <div className="table-meta" translate="yes">
             <span className="tag">Table</span>
             <span>
               {rows.length} rows × {t.columns.length} columns
@@ -584,7 +585,7 @@ function ResultBox({ job, onCopy }) {
           {t.notes && <p className="table-notes">{t.notes}</p>}
         </div>
       ) : (
-        <div className="answer">
+        <div className="answer" translate="no">
           <Markdown text={r.answer} />
         </div>
       )}
@@ -612,7 +613,7 @@ function ResultBox({ job, onCopy }) {
                 Agent {i + 1}
                 <span>{String(f || "").length.toLocaleString()} chars</span>
               </summary>
-              <p>{f || "No output."}</p>
+              <p translate="no">{f || tr("No output.")}</p>
             </details>
           ))}
         </div>

@@ -3,6 +3,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { healthRouter } from "./routes/health";
 import { jobsRouter } from "./routes/jobs";
 import { statsRouter } from "./routes/stats";
+import { x402ManifestRouter } from "./routes/x402-manifest";
 import { adminRouter } from "./routes/admin";
 import { consumeRateLimit } from "./services/rate-limit";
 
@@ -26,9 +27,11 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "1mb" }));
 app.use("/health", healthRouter);
+app.use("/.well-known/x402", x402ManifestRouter);
 
-// Health is intentionally public for platform probes. Every other API request
-// requires the server-side master key; never expose this key in browser code.
+// Health and the x402 discovery manifest are intentionally public (platform probes and
+// agent/crawler discovery). Every other API request requires the server-side master key;
+// never expose this key in browser code.
 app.use((req, res, next) => {
   const configuredKey = process.env.MASTER_API_KEY;
   if (!configuredKey) {

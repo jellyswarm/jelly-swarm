@@ -155,7 +155,55 @@ jobsRouter.post("/", async (req, res) => {
       payTo: payment.escrow,
       resource: `/jobs/${jobId}`,
       description: `JellySwarm job with ${agentCount} agents; synthesis included`,
-      extra: { jobId: `0x${jobId}`, clientAddress: clientAddress.toLowerCase(), agentCount, itemCount: workItems?.length ?? null, maxAgents: 247, workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent", responseLanguage },
+      extra: {
+        jobId: `0x${jobId}`,
+        clientAddress: clientAddress.toLowerCase(),
+        agentCount,
+        itemCount: workItems?.length ?? null,
+        maxAgents: 247,
+        workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent",
+        responseLanguage,
+        pricing: {
+          pricePerAgentBaseUnits: payment.pricePerAgentBaseUnits.toString(),
+          asset: payment.usdc,
+          assetSymbol: "USDC",
+          assetDecimals: 6,
+          formula: "amount = pricePerAgentBaseUnits * agentCount",
+        },
+        requestSchema: {
+          type: "object",
+          required: ["task", "agentCount", "clientAddress"],
+          properties: {
+            task: { type: "string", minLength: 3, maxLength: 12_000, description: "The question or job for the swarm." },
+            agentCount: { type: "integer", minimum: 1, maximum: 247 },
+            clientAddress: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "The wallet that will sign the payment." },
+            paymentMode: { type: "string", enum: ["x402", "direct"], default: "x402" },
+            responseLanguage: { type: "string", enum: ["en", "zh-CN"], default: "en" },
+            items: {
+              type: "array",
+              items: { type: "string", maxLength: 2_000 },
+              description: "Optional: exactly agentCount rows, one agent per row instead of independent duplicates.",
+            },
+            table: {
+              type: "object",
+              description: "Optional: ask for a table instead of a written answer.",
+              properties: {
+                items: { type: "array", items: { type: "string" }, maxItems: 40 },
+                columns: { type: "array", items: { type: "string" }, maxItems: 8 },
+              },
+            },
+          },
+        },
+        example: {
+          request: {
+            task: "Compare the three most-used bridges to Elysium and recommend one.",
+            agentCount: 12,
+            clientAddress: "0x2241D50BfE090BEb20a2521bdaf351C42446D73c",
+            paymentMode: "x402",
+          },
+          endpoint: "POST https://www.jellyswarm.app/api/jobs",
+        },
+      },
     }],
   };
   const response = {

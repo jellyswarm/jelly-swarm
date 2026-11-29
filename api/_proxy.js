@@ -32,6 +32,7 @@ function adminCookieHeader(rawCookie) {
 /** Public app routes. Admin routes have a separate explicit allowlist below. */
 export function isAllowed(method, path) {
   if (method === "POST" && path === "/jobs") return true;
+  if (method === "POST" && path === "/jobs/history") return true;
   if (method === "POST" && JOB_PAYMENT.test(path)) return true;
   if (method === "GET" && JOB_READ.test(path)) return true;
   return false;

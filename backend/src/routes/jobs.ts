@@ -6,6 +6,7 @@ import { assertPaymentReadiness, getChainClient, getChainConfig, getEscrowGasSta
 import { executeRefundPayout } from "../services/settlements";
 import { runJobAgents } from "../services/agents";
 import { parseTableSpec } from "../services/table-mode";
+import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest } from "../services/history";
 
 export const jobsRouter = Router();
 
@@ -176,6 +177,64 @@ jobsRouter.post("/", async (req, res) => {
     return res.status(402).json({ error: "payment_required", ...response });
   }
   return res.status(201).json(response);
+});
+
+// Task history for one wallet, newest first. The wallet signs a gas-free read token (see services/history.ts).
+jobsRouter.post("/history", async (req, res) => {
+  const query = parseHistoryRequest(req.body);
+  if ("error" in query) return res.status(400).json({ error: query.error });
+  const chain = getChainConfig();
+  const valid = await getChainClient().verifyTypedData({
+    address: query.wallet,
+    domain: historyDomain(chain.id),
+    types: historyTypes,
+    primaryType: "HistoryAccess",
+    message: { wallet: query.wallet, purpose: HISTORY_PURPOSE, deadline: BigInt(query.deadline) },
+    signature: query.signature,
+  }).catch(() => false);
+  if (!valid) return res.status(403).json({ error: "invalid_history_signature" });
+
+  const params: unknown[] = [query.wallet.toLowerCase(), query.limit + 1];
+  // Unpaid quotes expire after 10 minutes, so older ones are left out of the history.
+  let where = "client_address = $1 AND (status <> 'payment_pending' OR created_at > now() - interval '10 minutes')";
+  if (query.before) {
+    params.push(query.before);
+    where += ` AND created_at < $${params.length}`;
+  }
+  if (query.q) {
+    params.push(likePattern(query.q));
+    const n = params.length;
+    where += ` AND (task ILIKE $${n} OR result->>'answer' ILIKE $${n} OR id ILIKE $${n})`;
+  }
+  const result = await pool.query<{
+    id: string;
+    task: string;
+    agent_count: number;
+    amount_base_units: string;
+    status: string;
+    created_at: Date;
+    output_format: { type?: string } | null;
+    answer_preview: string | null;
+  }>(
+    `SELECT id, task, agent_count, amount_base_units, status, created_at, output_format,
+            left(result->>'answer', 280) AS answer_preview
+     FROM swarm_jobs WHERE ${where} ORDER BY created_at DESC LIMIT $2`,
+    params,
+  );
+  const rows = result.rows.slice(0, query.limit);
+  return res.json({
+    jobs: rows.map((job) => ({
+      id: `0x${job.id.trim()}`,
+      task: job.task,
+      agentCount: job.agent_count,
+      amountBaseUnits: String(job.amount_base_units),
+      status: job.status,
+      format: job.output_format?.type === "table" ? "table" : "answer",
+      answerPreview: job.answer_preview,
+      createdAt: job.created_at.toISOString(),
+    })),
+    nextCursor: result.rows.length > query.limit ? rows[rows.length - 1].created_at.toISOString() : null,
+  });
 });
 
 jobsRouter.post("/:id/payment", async (req, res) => {

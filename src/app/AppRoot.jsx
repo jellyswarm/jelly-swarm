@@ -48,7 +48,7 @@ function greeting() {
 }
 function titleFor(pathname) {
   if (pathname.startsWith("/app/new")) return ["New job", "Describe the task and size your swarm."];
-  if (pathname.startsWith("/app/jobs")) return ["My jobs", "Everything you've run from this browser."];
+  if (pathname.startsWith("/app/jobs")) return ["My jobs", "Everything you've run, from this browser and your wallet."];
   if (pathname.startsWith("/app/job/")) return ["Your job", "Live progress, payment and the answer."];
   if (pathname.startsWith("/app/wallet")) return ["Wallet", "Your Elysium wallet for paying jobs."];
   return [greeting(), "Ready to put the swarm to work?"];

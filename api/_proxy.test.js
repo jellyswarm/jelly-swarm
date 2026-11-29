@@ -10,6 +10,8 @@ describe("allowlist", () => {
     expect(isAllowed("GET", `/jobs/${JOB}`)).toBe(true);
     expect(isAllowed("GET", `/jobs/${JOB}/agents`)).toBe(true);
     expect(isAllowed("POST", "/jobs/history")).toBe(true);
+    expect(isAllowed("GET", "/.well-known/x402")).toBe(true);
+    expect(isAllowed("POST", "/.well-known/x402")).toBe(false);
     expect(isAllowed("GET", "/jobs/history")).toBe(false);
   });
 

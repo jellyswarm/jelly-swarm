@@ -291,8 +291,10 @@ export default function Docs() {
               <h3>Discovery for agents</h3>
               <p>
                 x402-aware agents can find JellySwarm, its price and its request format without reading these docs, from the
-                discovery manifest at <code translate="no">https://api.jellyswarm.app/.well-known/x402</code>. Every quote also
-                carries the price formula, a request schema and an example in <code translate="no">payment.accepts[0].extra</code>.
+                discovery manifest at <code translate="no">https://www.jellyswarm.app/.well-known/x402</code>. Every 402 quote also
+                carries x402 Bazaar discovery metadata in <code translate="no">resource</code> and{" "}
+                <code translate="no">extensions.bazaar</code>, plus the price formula, a request schema and an example in{" "}
+                <code translate="no">accepts[0].extra</code>.
               </p>
             </article>
           </div>

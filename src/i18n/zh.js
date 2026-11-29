@@ -660,7 +660,9 @@ const text = {
   "header.": "响应头。",
   "Discovery for agents": "供智能体发现",
   "x402-aware agents can find JellySwarm, its price and its request format without reading these docs, from the discovery manifest at": "支持 x402 的智能体无需阅读本文档，即可通过以下发现清单找到 JellySwarm、它的价格和请求格式：",
-  ". Every quote also carries the price formula, a request schema and an example in": "。每个报价还会在以下字段中附带价格公式、请求结构和示例：",
+  ". Every 402 quote also carries x402 Bazaar discovery metadata in": "。每个 402 报价还会在以下字段中附带 x402 Bazaar 发现元数据：",
+  and: "和",
+  ", plus the price formula, a request schema and an example in": "，并在以下字段中附带价格公式、请求结构和示例：",
   "Every endpoint, field and error is in the": "所有接口、字段和错误都在",
   SDK: "SDK",
 

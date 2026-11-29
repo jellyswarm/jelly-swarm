@@ -137,7 +137,7 @@ while True:
 print(job.get("result", {}).get("answer") or job.get("errorCode"))
 `;
 
-function CodeBlock({ code }) {
+function CodeBlock({ code, name }) {
   const [label, setLabel] = useState("Copy");
   const copy = async () => {
     try {
@@ -150,9 +150,19 @@ function CodeBlock({ code }) {
   };
   return (
     <div className="code-block">
-      <button className="button contract-button code-copy" type="button" onClick={copy}>
-        {label}
-      </button>
+      <div className="code-block-head">
+        <span className="code-block-dots" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        <span className="muted" style={{ fontFamily: "var(--mono)", fontSize: 12 }}>
+          {name}
+        </span>
+        <button className="button contract-button code-copy" type="button" onClick={copy}>
+          {label}
+        </button>
+      </div>
       <pre>
         <code translate="no">{code}</code>
       </pre>
@@ -180,11 +190,10 @@ export default function Sdk() {
               </button>
             ))}
           </div>
-          <CodeBlock code={lang === "js" ? JS_SNIPPET : PY_SNIPPET} />
+          <CodeBlock code={lang === "js" ? JS_SNIPPET : PY_SNIPPET} name={lang === "js" ? "quote-and-pay.js" : "quote_and_pay.py"} />
           <p className="muted" style={{ marginTop: 18 }}>
-            Everything goes through <code translate="no">https://www.jellyswarm.app/api</code> — the same same-origin proxy the
-            web app uses, so there's no API key to manage. Set <code translate="no">PRIVATE_KEY</code> to a wallet funded with
-            USDC and a little HYPE for gas on Elysium.
+            No API key needed, this goes through the same public proxy the web app uses. Fund your wallet with USDC and a
+            little HYPE for gas on Elysium.
           </p>
         </div>
       </section>

@@ -22,7 +22,7 @@ export function ContractAddress() {
   };
 
   return (
-    <div className="contract-address">
+    <div className="contract-address" >
       <span className="contract-address-label">JellySwarm token · CA</span>
       <code translate="no">{JELLYSWARM_TOKEN_CA}</code>
       <div className="contract-address-actions">
@@ -103,26 +103,33 @@ export function SiteHeader() {
   );
 }
 
+const FOOTER_GROUPS = [
+  ["Product", [["/swarm", "The swarm"], ["/how-it-works", "How it works"], ["/system", "The system"], ["/app", "Launch app"]]],
+  ["Learn", [["/roadmap", "Roadmap"], ["/whitepaper", "Whitepaper"], ["/proof", "Public proof"]]],
+  ["Developers", [["/stats", "Stats"], ["/sdk", "SDK"]]],
+];
+
 export function SiteFooter({ word = true }) {
   return (
     <footer>
-      <div className="footer-top">
-        <Link className="brand" to="/">
-          <img src={media("brand-pfp.png")} alt="" />
-          JellySwarm
-        </Link>
-        <span className="muted">Little agents. Big teamwork.</span>
-        <nav aria-label="Footer">
-          <Link to="/swarm">The swarm</Link>
-          <Link to="/how-it-works">How it works</Link>
-          <Link to="/system">The system</Link>
-          <Link to="/roadmap">Roadmap</Link>
-          <Link to="/whitepaper">Whitepaper</Link>
-          <Link to="/proof">Public proof</Link>
-          <Link to="/stats">Stats</Link>
-          <Link to="/sdk">SDK</Link>
-          <Link to="/app">Launch app</Link>
-        </nav>
+      <div className="footer-grid">
+        <div className="footer-brand">
+          <Link className="brand" to="/">
+            <img src={media("brand-pfp.png")} alt="" />
+            JellySwarm
+          </Link>
+          <span className="muted">Little agents. Big teamwork.</span>
+        </div>
+        {FOOTER_GROUPS.map(([label, links]) => (
+          <nav key={label} aria-label={label}>
+            <span className="eyebrow">{label}</span>
+            {links.map(([to, text]) => (
+              <Link key={to} to={to}>
+                {text}
+              </Link>
+            ))}
+          </nav>
+        ))}
       </div>
       <ContractAddress />
       {word && (

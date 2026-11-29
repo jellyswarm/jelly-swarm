@@ -787,6 +787,34 @@ const text = {
   "No cap": "无上限",
   "Daily budget (USDC)": "每日预算 (USDC)",
   "Save caps": "保存上限",
+  Stats: "统计",
+  "Public stats": "公开数据",
+  "Every swarm,": "每一次蜂群任务，",
+  "counted.": "真实统计。",
+  "Live numbers straight from the database and the payments recorded on Elysium. No cherry-picking.": "直接来自数据库与 Elysium 链上付款记录的实时数据，绝不筛选美化。",
+  "Loading…": "加载中…",
+  "Stats aren't available right now.": "暂时无法获取统计数据。",
+  "Agents run": "已运行智能体",
+  "Success rate": "成功率",
+  "Paid on Elysium": "Elysium 链上支付总额",
+  "Your turn": "轮到你了",
+  "Add your own run": "将你的任务",
+  "to these numbers.": "加入这些实时统计中。",
+  Copy: "复制",
+  "SDK snippets": "SDK 代码片段",
+  "Quote, pay and": "获取报价、付款并",
+  "read the answer.": "读取答案。",
+  "The full flow in one copy-paste block: get a quote, send the USDC transfer, sign the payment claim, and poll for the result. No SDK package to install — it's all plain fetch/requests calls against the same API the app uses.":
+    "只需一个可复制粘贴的代码块即可完成全流程：获取报价、发送 USDC 转账、签署付款声明并轮询结果。无需安装任何 SDK 包——全部通过普通的 fetch/requests 调用与网页应用相同的 API。",
+  Language: "语言",
+  "Everything goes through": "所有请求都通过",
+  "— the same same-origin proxy the web app uses, so there's no API key to manage. Set":
+    "——与网页应用使用同一个同源代理，因此无需管理 API 密钥。请将",
+  "to a wallet funded with USDC and a little HYPE for gas on Elysium.":
+    "设置为已在 Elysium 上充值 USDC 和少量 HYPE（用于 Gas）的钱包私钥。",
+  "Prefer the UI?": "更喜欢使用界面？",
+  "Or just": "或者直接",
+  "use the app.": "使用网页应用。",
 };
 
 // Text with numbers or names in it. Each entry is [pattern, replacement]; a function receives the match.
@@ -827,7 +855,9 @@ const patterns = [
 const ignore = [
   "Escape",
   "Tab",
-  "Elysium Arbitrum Optimism",
+  "SDK",
+  "Python",
+  "PRIVATE_KEY",
   "USDC",
   "HYPE",
   "0.30 USDC",
@@ -836,6 +866,7 @@ const ignore = [
   "elysium.kinetiq.xyz",
   '"DM Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
   "· {} USDC",
+  "{} USDC",
   "{} jobs from your wallet",
   "Elysium Arbitrum Optimism", // placeholder example, names stay as they are
   "Read my JellySwarm task history", // part of the signed message, so it must stay exactly as is

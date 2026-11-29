@@ -32,7 +32,7 @@ function SpendingCaps() {
       <p className="muted" style={{ marginBottom: 14 }}>
         Saved only on this device. JellySwarm will warn you before a quote crosses these, but never blocks you outright.
       </p>
-      <form onSubmit={save} className="field-row">
+      <form onSubmit={save} className="field-row caps-fields">
         <div>
           <label className="field-label" htmlFor="per-job-cap">
             Per-job cap (USDC)

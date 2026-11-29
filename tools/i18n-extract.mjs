@@ -13,7 +13,7 @@ ROOTS.forEach(walk);
 export const norm = (s) => s.replace(/\s+/g, " ").trim();
 const looksLikeText = (s, jsx) =>
   /[A-Za-z]{2,}/.test(s) &&
-  !/^(?:var\(|rgb|#|\.|\[|<|https?:|\/)/.test(s) &&
+  !/^(?:var\(|rgb|#|\.|\[|<|https?:|\/|import[\s{])/.test(s) &&
   (jsx || /^[A-Z][a-z]+(?: [A-Za-z]+)*[.?!…]?$/.test(s) || (/\s/.test(s) && !/^(?:[a-z-]+\s)*[a-z-]+$/.test(s)));
 
 const found = new Map();

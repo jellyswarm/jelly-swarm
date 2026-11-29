@@ -1180,6 +1180,67 @@ details p {
   color: #13806f;
 }
 
+/* ───────── Code blocks (SDK snippets) ───────── */
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgb(4 19 23 / 0.7);
+}
+
+.segmented button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 800 14px/1 var(--display);
+  cursor: pointer;
+  transition:
+    color 0.3s ease,
+    background 0.3s ease;
+}
+
+.segmented button[aria-checked="true"] {
+  background: rgb(110 243 207 / 0.16);
+  color: var(--mint);
+}
+
+.code-block {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgb(4 19 23 / 0.85);
+  overflow: hidden;
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 24px;
+  overflow-x: auto;
+  max-height: 560px;
+}
+
+.code-block code {
+  font: 400 13px/1.6 var(--mono);
+  color: var(--text);
+  white-space: pre;
+}
+
+.code-copy {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-height: 34px;
+  padding: 6px 12px;
+  z-index: 1;
+}
+
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

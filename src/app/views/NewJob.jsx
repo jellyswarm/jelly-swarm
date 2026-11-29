@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError, MAX_AGENTS, PRICE_PER_AGENT, api, formatUsdc, saveJob } from "../lib.js";
+import { getCaps, todaysSpendBaseUnits, usdcToBaseUnits } from "../spendingCaps.js";
 import { useToast } from "../Toasts.jsx";
 import { useEnsureWallet } from "../WalletGate.jsx";
 import { BusyButton } from "./parts.jsx";
@@ -51,7 +52,17 @@ export default function NewJob() {
   const columns = cols(columnsText);
   const isTable = format === "table";
   const [busy, setBusy] = useState(false);
+  const [capAck, setCapAck] = useState(false);
   const agents = clamp(Number(countText));
+  const estimatedTotal = PRICE_PER_AGENT * BigInt(agents);
+  const caps = getCaps();
+  const overPerJob = caps.perJobCapUsdc != null && estimatedTotal > usdcToBaseUnits(caps.perJobCapUsdc);
+  const overDaily = caps.dailyBudgetUsdc != null && todaysSpendBaseUnits() + estimatedTotal > usdcToBaseUnits(caps.dailyBudgetUsdc);
+  const overCap = overPerJob || overDaily;
+
+  useEffect(() => {
+    setCapAck(false);
+  }, [agents]);
 
   useEffect(() => {
     const el = taskRef.current;
@@ -78,6 +89,7 @@ export default function NewJob() {
     }
     const problem = isTable ? tableProblem(items, columns) : "";
     if (problem) return toast(problem, "warn");
+    if (overCap && !capAck) return toast("Check the box to confirm you want to go over your spending cap.", "warn");
     setAgents(agents);
     setBusy(true);
     const progress = toast("Choose a wallet to continue…", "progress");
@@ -269,7 +281,30 @@ export default function NewJob() {
             </div>
           </div>
 
-          <BusyButton className="button primary wide" id="quote-button" type="submit" busy={busy} busyLabel="Getting your quote…">
+          {overCap && (
+            <div className="notice" style={{ marginBottom: 14 }}>
+              <p style={{ margin: 0 }}>
+                {overPerJob && overDaily
+                  ? "This is over both your per-job cap and today's budget."
+                  : overPerJob
+                    ? "This job is over your per-job spending cap."
+                    : "This would push you over today's spending budget."}
+              </p>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, fontWeight: "normal" }}>
+                <input type="checkbox" checked={capAck} onChange={(e) => setCapAck(e.target.checked)} />
+                Go over my cap anyway
+              </label>
+            </div>
+          )}
+
+          <BusyButton
+            className="button primary wide"
+            id="quote-button"
+            type="submit"
+            busy={busy}
+            busyLabel="Getting your quote…"
+            disabled={overCap && !capAck}
+          >
             Get a quote <span aria-hidden="true">→</span>
           </BusyButton>
           <p className="fine">You'll see the exact amount before your wallet asks you to pay. Gas is paid in HYPE.</p>

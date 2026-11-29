@@ -42,5 +42,24 @@ export function parseHistoryRequest(body: unknown, nowSeconds = Math.floor(Date.
   return { wallet: wallet as `0x${string}`, deadline: expiry, signature: signature as `0x${string}`, q, before, limit };
 }
 
+export type WalletSettings = { perJobCapUsdc: number | null; dailyBudgetUsdc: number | null };
+
+const MAX_CAP_USDC = 1_000_000;
+const cap = (value: unknown): number | null | undefined => {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0.01 || value > MAX_CAP_USDC) return undefined;
+  return Math.round(value * 100) / 100;
+};
+
+/** Validates the settings a signed-in wallet saves. Returns null when they are invalid. */
+export function parseWalletSettings(input: unknown): WalletSettings | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const { perJobCapUsdc, dailyBudgetUsdc } = input as Record<string, unknown>;
+  const perJob = cap(perJobCapUsdc ?? null);
+  const daily = cap(dailyBudgetUsdc ?? null);
+  if (perJob === undefined || daily === undefined) return null;
+  return { perJobCapUsdc: perJob, dailyBudgetUsdc: daily };
+}
+
 /** Escapes a search term for ILIKE so `%`, `_` and `\` match literally. */
 export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

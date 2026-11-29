@@ -13,6 +13,7 @@ import { reveal } from "../motion.js";
 import { startTour, autoStartTour } from "./tour.js";
 import LangToggle from "../LangToggle.jsx";
 import { isZh } from "../i18n.js";
+import { isSignedIn, sync } from "./session.js";
 import AppHome from "./views/Home.jsx";
 import NewJob from "./views/NewJob.jsx";
 import Jobs from "./views/Jobs.jsx";
@@ -91,7 +92,7 @@ function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const jobs = useJobs();
-  const { isConnected, chainId } = useAccount();
+  const { isConnected, chainId, address } = useAccount();
   const wrongNet = isConnected && chainId !== elysium.id;
   const live = jobs.filter((j) => LIVE.has(j.status)).length;
   const [title, sub] = titleFor(pathname);
@@ -105,6 +106,20 @@ function Shell() {
   }, [pathname, title]);
 
   useEffect(() => autoStartTour(navigate), [navigate]);
+
+  // Signed-in wallets stay synced on every screen: on open, every minute, and when the tab comes back.
+  useEffect(() => {
+    if (!address || !isSignedIn(address)) return;
+    const run = () => sync(address).catch(() => {});
+    run();
+    const timer = setInterval(run, 60_000);
+    const onVisible = () => !document.hidden && run();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [address]);
 
   const navClass = (key) => ({ isActive }) => (isActive || (key === "jobs" && onJob) ? "active" : undefined);
 

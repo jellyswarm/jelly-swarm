@@ -8,7 +8,7 @@ import { runJobAgents } from "../services/agents";
 import { parseTableSpec } from "../services/table-mode";
 import { JOB_REQUEST_SCHEMA, bazaarExtension, serviceResource } from "../services/discovery";
 import { parseResponseLanguage } from "../services/response-language";
-import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest } from "../services/history";
+import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest, parseWalletSettings } from "../services/history";
 
 export const jobsRouter = Router();
 
@@ -211,12 +211,10 @@ jobsRouter.post("/", async (req, res) => {
   return res.status(201).json(response);
 });
 
-// Task history for one wallet, newest first. The wallet signs a gas-free read token (see services/history.ts).
-jobsRouter.post("/history", async (req, res) => {
-  const query = parseHistoryRequest(req.body);
-  if ("error" in query) return res.status(400).json({ error: query.error });
+/** Checks the wallet's signed read token (see services/history.ts). */
+async function verifyHistoryAccess(query: { wallet: `0x${string}`; deadline: number; signature: `0x${string}` }) {
   const chain = getChainConfig();
-  const valid = await getChainClient().verifyTypedData({
+  return getChainClient().verifyTypedData({
     address: query.wallet,
     domain: historyDomain(chain.id),
     types: historyTypes,
@@ -224,7 +222,57 @@ jobsRouter.post("/history", async (req, res) => {
     message: { wallet: query.wallet, purpose: HISTORY_PURPOSE, deadline: BigInt(query.deadline) },
     signature: query.signature,
   }).catch(() => false);
-  if (!valid) return res.status(403).json({ error: "invalid_history_signature" });
+}
+
+/** Paying details for an unpaid quote, so it can be paid from another device the wallet signed in on. */
+function quotePayment(amountBaseUnits: string) {
+  const payment = getPaymentConfig();
+  const chain = getChainConfig();
+  return {
+    asset: payment.usdc,
+    payTo: payment.escrow,
+    amount: amountBaseUnits,
+    fundCall: { contract: payment.usdc, functionName: "transfer", args: [payment.escrow, amountBaseUnits] },
+    paymentClaim: {
+      domain: { name: "JellySwarmPaymentClaim", version: "1", chainId: chain.id, verifyingContract: payment.escrow },
+      types: paymentClaimTypes,
+      primaryType: "PaymentClaim",
+      validForSeconds: paymentClaimLifetimeSeconds,
+    },
+  };
+}
+
+// Settings that follow a signed-in wallet. Send `settings` to save; leave it out to read.
+jobsRouter.post("/settings", async (req, res) => {
+  const query = parseHistoryRequest(req.body);
+  if ("error" in query) return res.status(400).json({ error: query.error });
+  let settings = null;
+  if (req.body?.settings !== undefined) {
+    settings = parseWalletSettings(req.body.settings);
+    if (!settings) return res.status(400).json({ error: "invalid_settings" });
+  }
+  if (!(await verifyHistoryAccess(query))) return res.status(403).json({ error: "invalid_history_signature" });
+  const wallet = query.wallet.toLowerCase();
+  const result = settings
+    ? await pool.query<{ settings: Record<string, unknown>; updated_at: Date }>(
+      `INSERT INTO swarm_wallet_settings (wallet, settings, updated_at) VALUES ($1, $2::jsonb, now())
+       ON CONFLICT (wallet) DO UPDATE SET settings = EXCLUDED.settings, updated_at = now()
+       RETURNING settings, updated_at`,
+      [wallet, JSON.stringify(settings)],
+    )
+    : await pool.query<{ settings: Record<string, unknown>; updated_at: Date }>(
+      "SELECT settings, updated_at FROM swarm_wallet_settings WHERE wallet = $1",
+      [wallet],
+    );
+  const row = result.rows[0];
+  return res.json({ settings: row?.settings ?? null, updatedAt: row ? row.updated_at.toISOString() : null });
+});
+
+// Task history for one wallet, newest first. The wallet signs a gas-free read token (see services/history.ts).
+jobsRouter.post("/history", async (req, res) => {
+  const query = parseHistoryRequest(req.body);
+  if ("error" in query) return res.status(400).json({ error: query.error });
+  if (!(await verifyHistoryAccess(query))) return res.status(403).json({ error: "invalid_history_signature" });
 
   const params: unknown[] = [query.wallet.toLowerCase(), query.limit + 1];
   // Unpaid quotes expire after 10 minutes, so older ones are left out of the history.
@@ -266,6 +314,7 @@ jobsRouter.post("/history", async (req, res) => {
       format: job.output_format?.type === "table" ? "table" : "answer",
       answerPreview: job.answer_preview,
       createdAt: job.created_at.toISOString(),
+      ...(job.status === "payment_pending" ? { payment: quotePayment(String(job.amount_base_units)) } : {}),
     })),
     nextCursor: result.rows.length > query.limit ? rows[rows.length - 1].created_at.toISOString() : null,
   });

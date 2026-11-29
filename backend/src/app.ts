@@ -55,7 +55,7 @@ app.use(async (req, res, next) => {
   if (req.method === "POST" && req.path === "/jobs") {
     scope = "quote";
     limit = 10;
-  } else if (req.method === "POST" && req.path === "/jobs/history") {
+  } else if (req.method === "POST" && (req.path === "/jobs/history" || req.path === "/jobs/settings")) {
     scope = "history";
     limit = 60;
   } else if (req.method === "POST" && /^\/jobs\/(?:0x)?[0-9a-fA-F]{64}\/payment$/.test(req.path)) {

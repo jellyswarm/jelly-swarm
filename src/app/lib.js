@@ -150,6 +150,11 @@ export function mergeJobs(list) {
   write(jobs);
 }
 
+/** Removes jobs from this browser's list. */
+export function removeJobs(match) {
+  write(read().filter((j) => !match(j)));
+}
+
 // ───────────────────────── wallet task history ─────────────────────────
 // The wallet signs a gas-free read token once; it lets this app read that wallet's jobs for 7 days.
 
@@ -205,6 +210,10 @@ export async function fetchHistory(address, auth, { q = "", before = null } = {}
     answerPreview: j.answerPreview || undefined,
     clientAddress: address.toLowerCase(),
     createdAt: Date.parse(j.createdAt) || undefined,
+    // Unpaid quotes come with their paying details, so they can be paid on this device too.
+    ...(j.payment
+      ? { payTo: j.payment.payTo, asset: j.payment.asset, fundCall: j.payment.fundCall, paymentClaim: j.payment.paymentClaim }
+      : {}),
   }));
   return { jobs, nextCursor: res.data.nextCursor || null };
 }

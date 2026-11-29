@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { verifyTypedData } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest } from "../src/services/history";
+import { HISTORY_PURPOSE, historyDomain, historyTypes, likePattern, parseHistoryRequest, parseWalletSettings } from "../src/services/history";
 
 const now = 1_800_000_000;
 const wallet = "0x9392cc8C422B1e29C1648e0B535c4670B822FabD";
@@ -36,5 +36,21 @@ describe("task history requests", () => {
     expect(await check(owner.address)).toBe(true);
     expect(await check(other.address)).toBe(false);
     expect(await check(owner.address, 1)).toBe(false);
+  });
+});
+
+describe("wallet settings", () => {
+  test("accepts caps or nulls and rounds to cents", () => {
+    expect(parseWalletSettings({ perJobCapUsdc: 5.555, dailyBudgetUsdc: null })).toEqual({ perJobCapUsdc: 5.56, dailyBudgetUsdc: null });
+    expect(parseWalletSettings({})).toEqual({ perJobCapUsdc: null, dailyBudgetUsdc: null });
+  });
+
+  test("rejects anything that is not a sensible cap", () => {
+    expect(parseWalletSettings(null)).toBeNull();
+    expect(parseWalletSettings([])).toBeNull();
+    expect(parseWalletSettings({ perJobCapUsdc: 0 })).toBeNull();
+    expect(parseWalletSettings({ perJobCapUsdc: -1 })).toBeNull();
+    expect(parseWalletSettings({ dailyBudgetUsdc: "10" })).toBeNull();
+    expect(parseWalletSettings({ dailyBudgetUsdc: 2_000_000 })).toBeNull();
   });
 });

@@ -666,6 +666,30 @@ const text = {
   "Every endpoint, field and error is in the": "所有接口、字段和错误都在",
   SDK: "SDK",
 
+  // ── App: sign in to sync
+  "Spending caps saved to your wallet. They'll follow you to every device you sign in on.": "支出上限已保存到你的钱包，会同步到你登录的每台设备。",
+  "Saved on this device. We couldn't save them to your wallet right now.": "已保存在此设备上。暂时无法保存到你的钱包。",
+  "Saved to your wallet and synced to every device you sign in on.": "已保存到你的钱包，并同步到你登录的每台设备。",
+  "Saved on this device. Sign in to keep them on every device.": "已保存在此设备上。登录后即可在每台设备上保留。",
+  "JellySwarm will warn you before a quote crosses these, but never blocks you outright.": "报价超出这些上限前，JellySwarm 会提醒你，但不会直接阻止。",
+  "Couldn't sync right now.": "暂时无法同步。",
+  "Sync across devices": "跨设备同步",
+  "You're signed in": "你已登录",
+  "Syncing your jobs and settings…": "正在同步你的任务和设置…",
+  "Your jobs, unpaid quotes and spending caps follow this wallet to any device.": "你的任务、未付款报价和支出上限会随此钱包同步到任何设备。",
+  "Take your jobs anywhere": "随时随地查看你的任务",
+  "Sign in with one free signature to bring your jobs, unpaid quotes and spending caps to any device. It's not a transaction, and it lasts 7 days.": "只需一次免费签名即可登录，把你的任务、未付款报价和支出上限带到任何设备。这不是交易，有效期 7 天。",
+  "Syncing…": "同步中…",
+  "Synced.": "已同步。",
+  "Sync now": "立即同步",
+  "Signed out on this browser.": "已在此浏览器上退出登录。",
+  "Sign out": "退出登录",
+  "Signed out and removed this wallet's jobs from this browser.": "已退出登录，并从此浏览器中移除了该钱包的任务。",
+  "Sign out and remove my jobs from this browser": "退出登录并从此浏览器中移除我的任务",
+  "Signed in. Your wallet has no jobs yet.": "已登录。你的钱包还没有任务。",
+  "Sign in to sync": "登录以同步",
+  "Each job is one USDC transfer you approve yourself, plus a free signature that ties it to your job. Signing in is one more free signature. JellySwarm never asks for token approvals.": "每个任务只是一笔由你亲自批准的 USDC 转账，外加一个把转账绑定到任务的免费签名。登录也只需一次免费签名。JellySwarm 从不请求代币授权。",
+
   // ── App: task history
   "Your task history is synced": "你的任务历史已同步",
   "Your full task history, on any device": "完整的任务历史，任何设备都能看",
@@ -909,6 +933,8 @@ const text = {
 
 // Text with numbers or names in it. Each entry is [pattern, replacement]; a function receives the match.
 const patterns = [
+  [/^(\d+) jobs from your wallet · synced (.+)$/, "来自你钱包的 $1 个任务 · $2 已同步"],
+  [/^Signed in\. Loaded (\d+) jobs from your wallet\.$/, "已登录。已从你的钱包加载 $1 个任务。"],
   [/^(\d+) jobs from your wallet$/, "来自你钱包的 $1 个任务"],
   [/^Loaded (\d+) jobs from your wallet\.$/, "已从你的钱包加载 $1 个任务。"],
   [/^(.+) — JellySwarm$/, (m, t) => `${t(m[1])} — JellySwarm`],
@@ -958,6 +984,8 @@ const ignore = [
   "· {} USDC",
   "{} USDC",
   "{} jobs from your wallet",
+  "{} jobs from your wallet · synced {}",
+  "Signed in. Loaded {} jobs from your wallet.",
   "Elysium Arbitrum Optimism", // placeholder example, names stay as they are
   "Read my JellySwarm task history", // part of the signed message, so it must stay exactly as is
   "Loaded {} jobs from your wallet.",

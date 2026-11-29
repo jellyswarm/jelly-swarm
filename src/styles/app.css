@@ -2195,3 +2195,30 @@ html.touring {
     width: 100%;
   }
 }
+
+/* ───────── Sign in to sync ───────── */
+
+.sync-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.sync-card h2 {
+  margin: 6px 0 4px;
+  font-size: 20px;
+}
+
+.sync-card p {
+  margin: 0;
+  max-width: 56ch;
+}
+
+.sync-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

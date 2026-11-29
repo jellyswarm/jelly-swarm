@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { reveal } from "../motion.js";
 import { Words } from "./Words.jsx";
+import LangToggle from "../LangToggle.jsx";
 
 export const media = (name) => `/media/${name}`;
 export const JELLYSWARM_TOKEN_CA = "0xc7d44017bb55bc5cb7f73de68fac781244a4439c";
@@ -23,7 +24,7 @@ export function ContractAddress() {
   return (
     <div className="contract-address">
       <span className="contract-address-label">JellySwarm token · CA</span>
-      <code>{JELLYSWARM_TOKEN_CA}</code>
+      <code translate="no">{JELLYSWARM_TOKEN_CA}</code>
       <div className="contract-address-actions">
         <a className="button contract-button" href={DEXSCREENER_URL} target="_blank" rel="noreferrer">
           Open in Dexscreener <span aria-hidden="true">↗</span>
@@ -92,6 +93,7 @@ export function SiteHeader() {
             {label}
           </NavLink>
         ))}
+        <LangToggle />
         <Link className="button primary" to="/app">
           Launch app <span aria-hidden="true">→</span>
         </Link>

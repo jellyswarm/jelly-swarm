@@ -416,6 +416,73 @@ em {
   color: var(--ink);
 }
 
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 700 14px/1 var(--display);
+  cursor: pointer;
+  transition:
+    color 0.3s ease,
+    border-color 0.3s ease,
+    background 0.3s ease;
+}
+
+.lang-toggle:hover {
+  color: var(--text);
+  border-color: var(--mint);
+  background: rgb(110 243 207 / 0.08);
+}
+
+.lang-toggle:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.lang-globe {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(110 243 207 / 0.14);
+  color: var(--mint);
+  font-size: 11px;
+}
+
+.lang-toggle.compact {
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.navlinks .lang-toggle {
+  margin-left: 6px;
+}
+
+/* Chinese: the brand fonts have no CJK glyphs, so add Chinese system fonts and calm the tracking. */
+:root:lang(zh-CN) {
+  --display: "Nunito", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --body: "DM Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+:lang(zh-CN) .eyebrow,
+:lang(zh-CN) .field-label {
+  letter-spacing: 0.06em;
+}
+
+:lang(zh-CN) h1,
+:lang(zh-CN) h2,
+:lang(zh-CN) h3 {
+  letter-spacing: 0.01em;
+  line-break: strict;
+}
+
 .menu-button {
   display: none;
   margin-left: auto;
@@ -458,6 +525,11 @@ em {
   }
 
   .navlinks .button {
+    margin: 8px 0 0;
+  }
+
+  .navlinks .lang-toggle {
+    align-self: flex-start;
     margin: 8px 0 0;
   }
 }

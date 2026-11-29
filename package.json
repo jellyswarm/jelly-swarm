@@ -9,7 +9,7 @@
     "build": "vite build && bun run tools/prerender.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "check": "vite build && bun run test",
-    "test": "bun test ./api backend/tests"
+    "test": "bun test ./api ./src backend/tests"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "2.2.11",

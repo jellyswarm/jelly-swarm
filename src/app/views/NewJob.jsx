@@ -4,6 +4,7 @@ import { ApiError, MAX_AGENTS, PRICE_PER_AGENT, api, formatUsdc, saveJob } from 
 import { useToast } from "../Toasts.jsx";
 import { useEnsureWallet } from "../WalletGate.jsx";
 import { BusyButton } from "./parts.jsx";
+import { t } from "../../i18n.js";
 
 const DRAFT_KEY = "jelly-task";
 const PRESETS = [5, 12, 50, 120, 247];
@@ -191,10 +192,10 @@ export default function NewJob() {
                 </div>
                 {items.length > 0 && columns.length > 0 && (
                   <div className="table-preview" aria-label="Table preview">
-                    <table>
+                    <table translate="no">
                       <thead>
                         <tr>
-                          <th>Item</th>
+                          <th>{t("Item")}</th>
                           {columns.slice(0, MAX_COLUMNS).map((c) => (
                             <th key={c}>{c}</th>
                           ))}

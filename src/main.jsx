@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import "./styles/site.css";
 import { installSpotlight } from "./motion.js";
+import { installTranslator } from "./i18n.js";
 import Home from "./site/Home.jsx";
 import Swarm from "./site/Swarm.jsx";
 import HowItWorks from "./site/HowItWorks.jsx";
@@ -32,6 +33,7 @@ function OldPage() {
 }
 
 installSpotlight();
+installTranslator();
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

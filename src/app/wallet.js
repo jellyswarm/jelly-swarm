@@ -63,6 +63,6 @@ export const rkTheme = (() => {
   t.colors.modalBackground = "#0a2630";
   t.colors.modalBorder = "rgba(140,240,220,0.18)";
   t.colors.profileForeground = "#0a2630";
-  t.fonts.body = '"DM Sans", system-ui, sans-serif';
+  t.fonts.body = '"DM Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif';
   return t;
 })();

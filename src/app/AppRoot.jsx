@@ -11,6 +11,8 @@ import { ToastProvider } from "./Toasts.jsx";
 import { LIVE, useJobs } from "./lib.js";
 import { reveal } from "../motion.js";
 import { startTour, autoStartTour } from "./tour.js";
+import LangToggle from "../LangToggle.jsx";
+import { isZh } from "../i18n.js";
 import AppHome from "./views/Home.jsx";
 import NewJob from "./views/NewJob.jsx";
 import Jobs from "./views/Jobs.jsx";
@@ -75,7 +77,7 @@ function WalletButton() {
             </button>
           );
         return (
-          <button className="button wallet-chip" type="button" onClick={openAccountModal}>
+          <button className="button wallet-chip" type="button" translate="no" onClick={openAccountModal}>
             <span className="wallet-dot" aria-hidden="true" />
             {account.displayName}
           </button>
@@ -156,6 +158,7 @@ function Shell() {
             </div>
           </div>
           <div className="top-actions">
+            <LangToggle className="compact" />
             <button className="icon-btn" type="button" aria-label="Take the tour" title="Take the tour" onClick={() => startTour(navigate)}>
               ?
             </button>
@@ -196,7 +199,7 @@ export default function AppRoot() {
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider theme={rkTheme} initialChain={elysium} modalSize="compact" appInfo={{ appName: "JellySwarm" }}>
+        <RainbowKitProvider theme={rkTheme} initialChain={elysium} modalSize="compact" locale={isZh ? "zh-CN" : "en-US"} appInfo={{ appName: "JellySwarm" }}>
           <ToastProvider>
             <WalletGate>
               <Routes>

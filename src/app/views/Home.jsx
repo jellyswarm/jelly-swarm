@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ACTIVE, STATUS, clip, formatUsdc, useJobs } from "../lib.js";
 import { JobRows, EmptyState } from "./parts.jsx";
+import { t } from "../../i18n.js";
 
 const media = (n) => `/media/${n}`;
 
@@ -113,7 +114,7 @@ export default function AppHome() {
           {active ? (
             <Link className="continue" to={`/app/job/${active.jobId}`}>
               <span className="eyebrow">{STATUS[active.status]?.label || "Continue"}</span>
-              <h3>{clip(active.task || "Your job", 90)}</h3>
+              <h3 translate="no">{clip(active.task || t("Your job"), 90)}</h3>
               <img src={media("jelly-cube.png")} alt="" />
               <div className="continue-foot">
                 <span className="go-dot" aria-hidden="true">

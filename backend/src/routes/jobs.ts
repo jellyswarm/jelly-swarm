@@ -41,12 +41,27 @@ jobsRouter.post("/", async (req, res) => {
   if (!Number.isInteger(agentCount) || agentCount < 1 || agentCount > 247) {
     return res.status(400).json({ error: "agent_count_out_of_range", maximum: 247 });
   }
+  let workItems: string[] | null = null;
+  if (req.body?.items !== undefined) {
+    if (!Array.isArray(req.body.items) || req.body.items.length !== agentCount) {
+      return res.status(400).json({ error: "item_count_must_match_agent_count", expected: agentCount });
+    }
+    if (req.body.items.some((item: unknown) => typeof item !== "string" || item.trim().length === 0 || item.trim().length > 2_000)) {
+      return res.status(400).json({ error: "invalid_work_items", itemMaxLength: 2_000 });
+    }
+    const parsedItems: string[] = (req.body.items as string[]).map((item) => item.trim());
+    if (parsedItems.reduce((total, item) => total + item.length, 0) > 12_000) {
+      return res.status(400).json({ error: "work_items_too_large", maximumCharacters: 12_000 });
+    }
+    workItems = parsedItems;
+  }
   if (typeof clientAddress !== "string" || !/^0x[\da-fA-F]{40}$/.test(clientAddress)) {
     return res.status(400).json({ error: "invalid_client_address" });
   }
   if (paymentMode !== "x402" && paymentMode !== "direct") return res.status(400).json({ error: "invalid_payment_mode" });
   const table = parseTableSpec(req.body?.table);
   if (table && "error" in table) return res.status(400).json({ error: table.error, maxItems: 40, maxColumns: 8 });
+  if (table && workItems) return res.status(400).json({ error: "items_and_table_are_mutually_exclusive" });
   const outputFormat = table ? { type: "table", ...table.spec } : null;
 
   const payment = paymentConfiguration(res);
@@ -113,9 +128,9 @@ jobsRouter.post("/", async (req, res) => {
       return res.status(429).json({ error: "unpaid_quote_limit_exceeded", maximum: 20, windowMinutes: 10 });
     }
     await quoteClient.query(
-      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, output_format)
-       VALUES ($1, $2, $3, $4, $5, 'payment_pending', $6::jsonb)`,
-      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString(), outputFormat ? JSON.stringify(outputFormat) : null],
+      `INSERT INTO swarm_jobs (id, client_address, task, agent_count, amount_base_units, status, work_items, output_format)
+       VALUES ($1, $2, $3, $4, $5, 'payment_pending', $6::jsonb, $7::jsonb)`,
+      [jobId, clientAddress.toLowerCase(), task, agentCount, amount.toString(), workItems ? JSON.stringify(workItems) : null, outputFormat ? JSON.stringify(outputFormat) : null],
     );
     await quoteClient.query("COMMIT");
   } catch (error) {
@@ -136,12 +151,14 @@ jobsRouter.post("/", async (req, res) => {
       payTo: payment.escrow,
       resource: `/jobs/${jobId}`,
       description: `JellySwarm job with ${agentCount} agents; synthesis included`,
-      extra: { jobId: `0x${jobId}`, clientAddress: clientAddress.toLowerCase(), agentCount, maxAgents: 247 },
+      extra: { jobId: `0x${jobId}`, clientAddress: clientAddress.toLowerCase(), agentCount, itemCount: workItems?.length ?? null, maxAgents: 247, workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent" },
     }],
   };
   const response = {
     jobId: `0x${jobId}`,
     agentCount,
+    workMode: workItems ? "one_agent_per_item" : table ? "table" : "independent",
+    itemCount: workItems?.length ?? null,
     paymentMode,
     outputFormat,
     payment: requirements,
@@ -250,7 +267,7 @@ jobsRouter.get("/:id", async (req, res) => {
   const result = await pool.query(
     `SELECT id, client_address AS "clientAddress", agent_count AS "agentCount",
             amount_base_units AS "amountBaseUnits", status, payment_tx_hash AS "paymentTransactionHash",
-            task, output_format AS "outputFormat", result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
+            task, work_items AS items, output_format AS "outputFormat", result, error_code AS "errorCode", settlement_share_bps AS "settlementShareBps",
             settlement_deadline AS "settlementDeadline", settlement_tx_hash AS "settlementTransactionHash",
             client_payout_tx_hash AS "clientPayoutTransactionHash",
             treasury_payout_tx_hash AS "treasuryPayoutTransactionHash",
@@ -266,7 +283,7 @@ jobsRouter.get("/:id/agents", async (req, res) => {
   const id = req.params.id.replace(/^0x/, "");
   if (!/^[\da-f]{64}$/i.test(id)) return res.status(400).json({ error: "invalid_job_id" });
   const result = await pool.query(
-    `SELECT agent_number AS "agentNumber", status, output, error_code AS "errorCode",
+    `SELECT agent_number AS "agentNumber", assigned_item AS "assignedItem", status, output, error_code AS "errorCode",
             created_at AS "createdAt", updated_at AS "updatedAt"
      FROM swarm_job_agents WHERE job_id = $1 ORDER BY agent_number`,
     [id.toLowerCase()],

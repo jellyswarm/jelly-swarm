@@ -13,6 +13,7 @@ describe("allowlist", () => {
     expect(isAllowed("GET", "/.well-known/x402")).toBe(true);
     expect(isAllowed("POST", "/.well-known/x402")).toBe(false);
     expect(isAllowed("GET", "/jobs/history")).toBe(false);
+    expect(isAllowed("POST", "/jobs/settings")).toBe(true);
   });
 
   test("never exposes settlement, health or other methods", () => {

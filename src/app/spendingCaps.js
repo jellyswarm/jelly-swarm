@@ -16,12 +16,15 @@ export function getCaps() {
   }
 }
 
+export const CAPS_EVENT = "jellyswarm-caps";
+
 export function setCaps(caps) {
   try {
     localStorage.setItem(CAPS_KEY, JSON.stringify(caps));
   } catch {
     /* storage blocked: caps just won't persist across reloads */
   }
+  window.dispatchEvent(new Event(CAPS_EVENT));
 }
 
 /** A decimal USDC string or number ("15.5") to base units (6 decimals), for comparing against on-chain amounts. */
@@ -35,6 +38,7 @@ export function todaysSpendBaseUnits() {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
   return loadJobs()
-    .filter((j) => j.txHash && j.amount && j.createdAt >= startOfDay.getTime())
+    // Paid here (txHash) or paid on another device and synced (status past payment_pending).
+    .filter((j) => (j.txHash || (j.status && j.status !== "payment_pending")) && j.amount && j.createdAt >= startOfDay.getTime())
     .reduce((sum, j) => sum + BigInt(j.amount), 0n);
 }
